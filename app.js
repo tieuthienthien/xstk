@@ -14,6 +14,27 @@
   let S = { xp: 0, streak: 0, last: '', node: {}, mcq: {}, essay: {}, best: {}, finalBest: null, exams: [], lang: 'both', free: false, got: {}, seen: {}, fa: { n: 0, ok: 0 }, wk: '', wxp: 0, bs: 0, days: 0, rbest: {}, rf: null, rfd: null, flags: { fast: 0, blur: 0, paste: 0 }, profile: null, rev: 0 };
   try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
   function save() { S.rev = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} schedSync(); }
+  /* Gộp hai bản tiến trình (máy này + đám mây): lấy giá trị cao nhất, không bao giờ làm mất tiến độ */
+  const dayNum = k => { const p = String(k || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]).getTime() || 0 : 0; };
+  const mx = (x, y) => x == null ? y : y == null ? x : Math.max(x, y);
+  function mergeState(a, b) {
+    b = b || {}; const m = Object.assign({}, a);
+    ['xp', 'bs', 'days'].forEach(k => { m[k] = Math.max(a[k] || 0, b[k] || 0); });
+    ['node', 'mcq', 'essay', 'got', 'seen', 'best', 'rbest'].forEach(k => { const o = Object.assign({}, a[k] || {}); Object.keys(b[k] || {}).forEach(i => { o[i] = mx(o[i], b[k][i]); }); m[k] = o; });
+    m.finalBest = mx(a.finalBest, b.finalBest);
+    if (b.rf != null && (a.rf == null || b.rf > a.rf || (b.rf === a.rf && (b.rfd || 1e9) < (a.rfd || 1e9)))) { m.rf = b.rf; m.rfd = b.rfd; }
+    m.fa = { n: Math.max((a.fa && a.fa.n) || 0, (b.fa && b.fa.n) || 0), ok: Math.max((a.fa && a.fa.ok) || 0, (b.fa && b.fa.ok) || 0) };
+    const la = dayNum(a.last), lb = dayNum(b.last);
+    if (lb > la) { m.streak = b.streak || 0; m.last = b.last; } else if (lb === la) m.streak = Math.max(a.streak || 0, b.streak || 0);
+    const wa = dayNum(a.wk), wb = dayNum(b.wk);
+    if (wb > wa) { m.wk = b.wk; m.wxp = b.wxp || 0; } else if (wb === wa) m.wxp = Math.max(a.wxp || 0, b.wxp || 0);
+    const seen = {}, ex = [];
+    (a.exams || []).concat(b.exams || []).forEach(x => { const k = JSON.stringify([x.kind, x.t, x.s, x.d, x.dur]); if (!seen[k]) { seen[k] = 1; ex.push(x); } });
+    m.exams = ex.slice(-60);
+    m.flags = { fast: Math.max((a.flags && a.flags.fast) || 0, (b.flags && b.flags.fast) || 0), blur: Math.max((a.flags && a.flags.blur) || 0, (b.flags && b.flags.blur) || 0), paste: Math.max((a.flags && a.flags.paste) || 0, (b.flags && b.flags.paste) || 0) };
+    m.free = !!(a.free || b.free);
+    return m;
+  }
   const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   function gain(xp) {
     if (xp > 0) {
@@ -100,8 +121,27 @@
     isAdmin = !!NET.adminKey();
     dbh.onBanned = () => { banned = true; rerenderIf(['home', 'rank', 'reg']); };
     dbh.onResult = ok => { syncState = ok ? 'ok' : 'err'; const el = $('#syncnote'); if (el) el.textContent = syncNote(); };
-    if (sess) schedSync();
+    if (sess) { pullCloud(true); document.addEventListener('visibilitychange', () => { if (!document.hidden) pullCloud(false); }); }
     rerenderIf(['home', 'rank', 'reg']);
+  }
+  /* kéo tiến trình từ máy chủ về, gộp với máy này rồi mới đẩy lại (tránh bản máy này ghi đè bản mới hơn) */
+  let pulling = false;
+  async function pullCloud(first) {
+    const NET = window.XSTK_NET; if (!NET || !NET.session() || pulling) return; pulling = true;
+    let ok = false;
+    try {
+      const r = await NET.pull();
+      if (r && r.ok) {
+        ok = true;
+        if (r.state) {
+          const before = JSON.stringify(S);
+          const merged = mergeState(S, JSON.parse(r.state)); merged.rev = S.rev;
+          if (JSON.stringify(merged) !== before) { S = merged; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} renderStats(); renderLang(); rerenderIf(['home', 'chapter', 'rank']); }
+        }
+      }
+    } catch (e) {}
+    pulling = false;
+    if (ok || first) schedSync();
   }
   async function initShare() {
     try {
@@ -323,7 +363,7 @@
     const val = id => (($('#' + id) || {}).value || '');
     function finish(r, extra) {
       NET.setSession({ id: r.id, token: r.token });
-      if (r.state) { try { const rs = JSON.parse(r.state); if ((rs.rev || 0) > (S.rev || 0)) { S = Object.assign(S, rs); } } catch (e) {} }
+      if (r.state) { try { S = mergeState(S, JSON.parse(r.state)); } catch (e) {} }
       S.profile = { nm: r.nm, cl: r.cl, kh: r.kh, em: r.em, us: r.user, reg: Date.now(), av: r.av != null ? r.av : (extra && extra.av != null ? extra.av : 0), ph: r.ph || (extra && extra.ph) || '' };
       uid = r.id; cloudOk = true; banned = false; lastBoard = ''; lastState = ''; regMode = 'reg';
       save(); renderStats(); renderLang();

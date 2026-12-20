@@ -19,6 +19,7 @@
     verify: o => post(Object.assign({ action: 'verify' }, o)),
     login: o => post(Object.assign({ action: 'login' }, o)),
     reset: o => post(Object.assign({ action: 'reset' }, o)),
+    pull() { const s = NET.session(); return s ? post({ action: 'pull', id: s.id, token: s.token }) : Promise.resolve(null); },
     adminList: () => post({ action: 'admin_list', key: NET.adminKey() }),
     adminBan: (id, ban) => post({ action: 'admin_ban', key: NET.adminKey(), id, ban }),
     leave() { const s = NET.session(); return s ? post({ action: 'leave', id: s.id, token: s.token }) : Promise.resolve({ ok: true }); },

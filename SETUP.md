@@ -48,3 +48,11 @@ Bảng xếp hạng lưu dữ liệu trong một Google Sheet của bạn, thôn
 1. Mở Apps Script, dán đè toàn bộ `Code.gs` mới, nhớ đặt lại mã quản trị ở dòng đầu.
 2. Bấm **Triển khai > Quản lý bản triển khai > biểu tượng bút > Phiên bản mới > Triển khai**. Link giữ nguyên.
 3. Tài khoản tạo từ bản cũ chưa có mật khẩu, nên những người đó cần xóa và đăng ký lại.
+
+## Cập nhật khi có bản mới của Code.gs
+
+Nếu bản mới có sửa `apps-script/Code.gs` (ví dụ thêm đồng bộ tiến độ giữa các thiết bị):
+
+1. Mở Apps Script của Sheet, xóa hết mã cũ trong `Mã.gs`, dán toàn bộ nội dung `Code.gs` mới, giữ nguyên dòng `ADMIN_KEY` của bạn rồi lưu.
+2. Bấm **Triển khai → Quản lý các tùy chọn triển khai → biểu tượng cây bút → Phiên bản: Phiên bản mới → Triển khai**. Link `/exec` không đổi.
+3. Khi upload web lên GitHub, **đừng upload đè `config.js`** nếu bạn đã dán link vào đó.
