@@ -30,7 +30,9 @@ Bảng xếp hạng lưu dữ liệu trong một Google Sheet của bạn, thôn
 
 ## Dùng thử
 
-- Đăng ký bằng email `@st.ueh.edu.vn` của bạn: mã 6 số được gửi về email (thư có thể nằm trong mục Spam).
+- Đăng ký bằng họ tên, lớp, khóa, email `@st.ueh.edu.vn`, tên tài khoản và mật khẩu. Mã 6 số được gửi về email để xác nhận (thư có thể nằm trong mục Spam). Mỗi email chỉ có một tài khoản.
+- Lần sau, hoặc trên máy khác, bạn đăng nhập bằng tên tài khoản và mật khẩu. Quên mật khẩu thì bấm **Quên mật khẩu** rồi nhập mã gửi về email.
+- Mật khẩu được băm có muối trong Sheet, không ai đọc lại được mật khẩu gốc, kể cả bạn.
 - Muốn quản trị: vào tab Xếp hạng, kéo xuống bấm **Quản trị viên**, nhập mã bí mật ở Phần 1. Bạn sẽ thấy email từng người, cờ nghi vấn gian lận và nút **Xóa tài khoản**.
 - Dữ liệu nằm trong trang tính `users` của Sheet, bạn xem được trực tiếp.
 
@@ -39,3 +41,10 @@ Bảng xếp hạng lưu dữ liệu trong một Google Sheet của bạn, thôn
 - Mỗi lần sửa code Apps Script, phải chọn **Triển khai > Quản lý các lần triển khai > sửa > Phiên bản mới** thì mới có hiệu lực. URL giữ nguyên.
 - Gmail thường gửi được khoảng 100 thư mỗi ngày. Nếu cả lớp đăng ký cùng một ngày mà hết lượt, web báo "hết lượt gửi mã". Khi đó bạn có thể đổi `VERIFY_EMAIL` thành `false` trong Code.gs để bỏ bước gửi mã (lúc này email không còn được xác minh, bạn tự xóa tài khoản giả trong chế độ Quản trị).
 - Mã quản trị chỉ lưu trong script của bạn. Quên thì sửa lại trong Code.gs rồi triển khai phiên bản mới.
+
+
+## Nếu bạn đã triển khai bản cũ
+
+1. Mở Apps Script, dán đè toàn bộ `Code.gs` mới, nhớ đặt lại mã quản trị ở dòng đầu.
+2. Bấm **Triển khai > Quản lý bản triển khai > biểu tượng bút > Phiên bản mới > Triển khai**. Link giữ nguyên.
+3. Tài khoản tạo từ bản cũ chưa có mật khẩu, nên những người đó cần xóa và đăng ký lại.

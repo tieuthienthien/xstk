@@ -67,7 +67,7 @@
   }
   const joined = () => !!S.profile && (!window.XSTK_NET || !!uid);
   function syncNote() {
-    if (!window.claude) return 'Tiến trình được lưu ngay trong trình duyệt của bạn.';
+    if (!window.claude && !window.XSTK_NET) return 'Tiến trình được lưu ngay trong trình duyệt của bạn.';
     if (!dbh) return 'Chưa đăng nhập Claude nên tiến trình chỉ lưu trên máy này và chưa vào bảng xếp hạng.';
     if (banned) return 'Tài khoản của bạn đã bị quản trị viên gỡ khỏi bảng xếp hạng.';
     if (!joined()) return profLoaded ? 'Bạn chưa đăng ký tham gia bảng xếp hạng.' : '';
@@ -113,7 +113,6 @@
     if (window.claude) return initShare();
     if (window.XSTK_NET) return initNet();
     if (tries < 4) return setTimeout(() => startShare(tries + 1), 600);
-    const t = $('[data-go=rank]'); if (t) t.hidden = true;
   })(0);
 
   const chInfo = n => CHS.find(c => c.n === n);
@@ -232,7 +231,7 @@
     app.innerHTML = `<h1 class="pt">${S.profile ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
     <div class="card regc">
       <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
-      ${noDb ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : ''}
+      ${noDb ? (window.claude ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : '<p class="sub">Đăng ký chưa mở vì máy chủ bảng xếp hạng chưa được kết nối. Quản trị viên cần làm theo file SETUP.md và dán link vào config.js.</p>') : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
       <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01" value="${esc(P.cl || '')}"></div>
@@ -265,60 +264,130 @@
 
 
   /* ---------- đăng ký cho bản web tĩnh: xác nhận email bằng mã ---------- */
-  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi. Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
+  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi. Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', exists: 'Email này đã có tài khoản. Hãy chuyển sang Đăng nhập, hoặc bấm Quên mật khẩu.', usertaken: 'Tên tài khoản này đã có người dùng, chọn tên khác.', user: 'Tên tài khoản gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', pw: 'Mật khẩu cần từ 6 đến 64 ký tự.', login: 'Sai tài khoản hoặc mật khẩu.', locked: 'Nhập sai quá nhiều lần. Đợi khoảng 10 phút rồi thử lại.', noacct: 'Email này chưa có tài khoản.', noreset: 'Máy chủ đang tắt chức năng đặt lại mật khẩu bằng email. Nhờ quản trị viên hỗ trợ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
+  const USER_RE = /^[a-z0-9][a-z0-9._]{2,19}$/;
+  let regMode = 'reg'; /* reg | login | reset */
   function renderRegNet() {
-    const NET = window.XSTK_NET, P = S.profile || {}, sess = NET.session(), edit = !!(S.profile && sess), AV = { av: P.av != null ? P.av : Math.floor(Math.random() * 50), ph: P.ph || '' };
-    app.innerHTML = `<h1 class="pt">${edit ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
-    <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+    const NET = window.XSTK_NET, P = S.profile || {}, sess = NET.session(), edit = !!(S.profile && sess);
+    if (edit) return renderProfNet();
+    const AV = { av: Math.floor(Math.random() * 50), ph: '' };
+    const tabs = `<div class="chips" role="tablist"><button class="chip" data-m="reg" aria-selected="${regMode === 'reg'}">Đăng ký</button><button class="chip" data-m="login" aria-selected="${regMode !== 'reg'}">Đăng nhập</button></div>`;
+    const pwBox = (id, lbl, ac) => `<label class="lbl" for="${id}">${lbl}</label><input id="${id}" class="txt-in" type="password" maxlength="64" autocomplete="${ac}" placeholder="Từ 6 ký tự trở lên">`;
+    let body;
+    if (regMode === 'reg') body = `<p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
       ${avPickerHTML(AV)}
-      <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
-      <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01" value="${esc(P.cl || '')}"></div>
-      <div><label class="lbl" for="r-kh">Khóa</label><input id="r-kh" class="txt-in" maxlength="4" placeholder="Ví dụ: K49" value="${esc(P.kh || '')}"></div></div>
-      <label class="lbl" for="r-em">Email sinh viên</label><input id="r-em" class="txt-in" type="email" autocomplete="email" maxlength="80" placeholder="mssv@st.ueh.edu.vn" value="${esc(P.em || '')}"${edit ? ' disabled' : ''}>
+      <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An">
+      <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01"></div>
+      <div><label class="lbl" for="r-kh">Khóa</label><input id="r-kh" class="txt-in" maxlength="4" placeholder="Ví dụ: K49"></div></div>
+      <label class="lbl" for="r-em">Email sinh viên</label><input id="r-em" class="txt-in" type="email" autocomplete="email" maxlength="80" placeholder="mssv@st.ueh.edu.vn">
+      <label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: an.nguyen49">
+      ${pwBox('r-pw', 'Mật khẩu', 'new-password')}${pwBox('r-pw2', 'Nhập lại mật khẩu', 'new-password')}
       <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
-      <p class="sub small">Họ tên, lớp và khóa hiện công khai trên bảng xếp hạng. Email chỉ quản trị viên thấy. Mỗi email chỉ có một tài khoản; đăng nhập lại trên máy khác bằng đúng email này.</p>
+      <p class="sub small">Họ tên, lớp, khóa và ảnh đại diện hiện công khai trên bảng xếp hạng. Email và mật khẩu không hiện ra. Mỗi email chỉ có một tài khoản.</p>`;
+    else if (regMode === 'login') body = `<label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false">
+      ${pwBox('r-pw', 'Mật khẩu', 'current-password')}
+      <p class="sub small"><a href="#" id="r-forgot">Quên mật khẩu?</a></p>`;
+    else body = `<p class="sub">Nhập email sinh viên đã đăng ký. Mình gửi mã 6 số về email để bạn đặt mật khẩu mới.</p>
+      <label class="lbl" for="r-em">Email sinh viên</label><input id="r-em" class="txt-in" type="email" autocomplete="email" maxlength="80" placeholder="mssv@st.ueh.edu.vn">
+      ${pwBox('r-pw', 'Mật khẩu mới', 'new-password')}
+      <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>`;
+    const label = regMode === 'reg' ? 'Gửi mã xác nhận' : regMode === 'login' ? 'Đăng nhập' : 'Gửi mã';
+    app.innerHTML = `<h1 class="pt">${regMode === 'reset' ? 'Đặt lại mật khẩu' : regMode === 'login' ? 'Đăng nhập' : 'Đăng ký vào lớp'}</h1>
+    <div class="card regc">${regMode === 'reset' ? '' : tabs}${body}
       <div class="fbk bad-t" id="r-err" hidden></div>
-      <div class="row"><button class="go" id="r-ok">${edit ? 'Lưu thay đổi' : 'Gửi mã xác nhận'}</button><button class="ghost" id="r-back">${edit ? 'Quay lại' : 'Để sau'}</button>${edit ? '<button class="ghost danger" id="r-out">Rút khỏi bảng xếp hạng</button>' : ''}</div>
+      <div class="row"><button class="go" id="r-ok">${label}</button><button class="ghost" id="r-back">${regMode === 'reset' ? 'Quay lại đăng nhập' : 'Để sau'}</button></div>
     </div>`;
     const err = m => { const e = $('#r-err'); e.hidden = !m; e.textContent = m || ''; };
-    bindAvatar(AV);
-    const okBtn = $('#r-ok'); let step = edit ? 'edit' : 'send', busy = false;
-    $('#r-back').addEventListener('click', () => go({ name: edit ? 'rank' : 'home' }));
-    function read() {
-      const nm = $('#r-nm').value.trim().replace(/\s+/g, ' '), cl = $('#r-cl').value.trim().toUpperCase(), khr = $('#r-kh').value.trim().toUpperCase(), em = $('#r-em').value.trim().toLowerCase();
-      if (!NAME_RE.test(nm) || nm.split(' ').length < 2) { err('Họ và tên cần viết đầy đủ, ít nhất hai từ, không có chữ số.'); return null; }
-      if (!CLS_RE.test(cl)) { err('Lớp chưa hợp lệ.'); return null; }
-      const m = /^K?(\d{2})$/.exec(khr); if (!m) { err('Khóa nhập dạng K49 hoặc 49.'); return null; }
-      if (!EMAIL_RE.test(em)) { err('Dùng email sinh viên có đuôi @st.ueh.edu.vn.'); return null; }
-      err(''); return { nm, cl, kh: 'K' + m[1], em };
+    $$('.chip[data-m]').forEach(b => b.addEventListener('click', () => { regMode = b.dataset.m; regTouched = false; render(); }));
+    const fg = $('#r-forgot'); if (fg) fg.addEventListener('click', e => { e.preventDefault(); regMode = 'reset'; regTouched = false; render(); });
+    if (regMode === 'reg') bindAvatar(AV); else regTouched = false;
+    $('#r-back').addEventListener('click', () => { if (regMode === 'reset') { regMode = 'login'; render(); } else go({ name: 'home' }); });
+    const okBtn = $('#r-ok'); let step = 'send', busy = false, held = null;
+    const val = id => (($('#' + id) || {}).value || '');
+    function finish(r, extra) {
+      NET.setSession({ id: r.id, token: r.token });
+      if (r.state) { try { const rs = JSON.parse(r.state); if ((rs.rev || 0) > (S.rev || 0)) { S = Object.assign(S, rs); } } catch (e) {} }
+      S.profile = { nm: r.nm, cl: r.cl, kh: r.kh, em: r.em, us: r.user, reg: Date.now(), av: r.av != null ? r.av : (extra && extra.av != null ? extra.av : 0), ph: r.ph || (extra && extra.ph) || '' };
+      uid = r.id; cloudOk = true; banned = false; lastBoard = ''; lastState = ''; regMode = 'reg';
+      save(); renderStats(); renderLang();
+      return doSync().then(() => go({ name: 'rank' }));
     }
     okBtn.addEventListener('click', async () => {
-      if (busy) return; const v = read(); if (!v) return;
+      if (busy) return; err('');
       busy = true; okBtn.disabled = true;
       try {
-        if (step === 'edit') { S.profile = Object.assign({}, S.profile, { nm: v.nm, cl: v.cl, kh: v.kh, av: AV.av, ph: AV.ph }); save(); lastBoard = ''; await doSync(); go({ name: 'rank' }); return; }
-        if (step === 'send') {
-          const r = await NET.requestCode(v.em);
-          if (!r || !r.ok) { err(NETERR[r && r.err] || 'Chưa gửi được mã, thử lại sau.'); return; }
-          if (r.skip) step = 'code';
-          else { step = 'code'; $('#r-code').hidden = false; $('#r-em').disabled = true; okBtn.textContent = 'Xác nhận'; $('#r-cd').focus(); return; }
+        if (regMode === 'login') {
+          const us = val('r-us').trim().toLowerCase(), pw = val('r-pw');
+          if (!USER_RE.test(us) || !pw) return err('Nhập tên tài khoản và mật khẩu.');
+          const r = await NET.login({ user: us, pw });
+          if (!r || !r.ok) return err(NETERR[r && r.err] || 'Chưa đăng nhập được, thử lại.');
+          return await finish(r);
         }
-        const r = await NET.verify({ email: v.em, code: ($('#r-cd').value || '').trim(), nm: v.nm, cl: v.cl, kh: v.kh });
-        if (!r || !r.ok) { err(NETERR[r && r.err] || 'Chưa xác nhận được, thử lại.'); return; }
-        NET.setSession({ id: r.id, token: r.token });
-        if (r.state) { try { const rs = JSON.parse(r.state); if ((rs.rev || 0) > (S.rev || 0)) { S = Object.assign(S, rs); } } catch (e) {} }
-        S.profile = { nm: r.nm, cl: r.cl, kh: r.kh, em: v.em, reg: Date.now(), av: AV.av, ph: AV.ph };
-        uid = r.id; cloudOk = true; banned = false; lastBoard = ''; lastState = '';
-        save(); renderStats(); renderLang(); await doSync(); go({ name: 'rank' });
+        if (regMode === 'reset') {
+          const em = val('r-em').trim().toLowerCase(), pw = val('r-pw');
+          if (!EMAIL_RE.test(em)) return err('Dùng email sinh viên có đuôi @st.ueh.edu.vn.');
+          if (pw.length < 6) return err('Mật khẩu mới cần từ 6 ký tự.');
+          if (step === 'send') {
+            const r = await NET.requestCode({ email: em, purpose: 'reset' });
+            if (!r || !r.ok) return err(NETERR[r && r.err] || 'Chưa gửi được mã, thử lại sau.');
+            step = 'code'; $('#r-code').hidden = false; $('#r-em').disabled = true; okBtn.textContent = 'Đặt mật khẩu mới'; $('#r-cd').focus(); return;
+          }
+          const r = await NET.reset({ email: em, code: val('r-cd').trim(), pw });
+          if (!r || !r.ok) return err(NETERR[r && r.err] || 'Chưa đổi được mật khẩu, thử lại.');
+          return await finish(r);
+        }
+        /* đăng ký */
+        if (step === 'send') {
+          const nm = val('r-nm').trim().replace(/\s+/g, ' '), cl = val('r-cl').trim().toUpperCase(), khr = val('r-kh').trim().toUpperCase(), em = val('r-em').trim().toLowerCase(), us = val('r-us').trim().toLowerCase(), pw = val('r-pw');
+          if (!NAME_RE.test(nm) || nm.split(' ').length < 2) return err('Họ và tên cần viết đầy đủ, ít nhất hai từ, không có chữ số.');
+          if (!CLS_RE.test(cl)) return err('Lớp chưa hợp lệ.');
+          const m = /^K?(\d{2})$/.exec(khr); if (!m) return err('Khóa nhập dạng K49 hoặc 49.');
+          if (!EMAIL_RE.test(em)) return err('Dùng email sinh viên có đuôi @st.ueh.edu.vn.');
+          if (!USER_RE.test(us)) return err(NETERR.user);
+          if (pw.length < 6 || pw.length > 64) return err(NETERR.pw);
+          if (pw !== val('r-pw2')) return err('Hai mật khẩu chưa giống nhau.');
+          held = { nm, cl, kh: 'K' + m[1], email: em, user: us, pw };
+          const r = await NET.requestCode({ email: em, purpose: 'reg', user: us, pw });
+          if (!r || !r.ok) return err(NETERR[r && r.err] || 'Chưa gửi được mã, thử lại sau.');
+          if (!r.skip) { step = 'code'; $('#r-code').hidden = false; ['r-nm', 'r-cl', 'r-kh', 'r-em', 'r-us', 'r-pw', 'r-pw2'].forEach(i => { $('#' + i).disabled = true; }); okBtn.textContent = 'Xác nhận và đăng ký'; $('#r-cd').focus(); return; }
+        }
+        const r = await NET.verify(Object.assign({ code: val('r-cd').trim() }, held));
+        if (!r || !r.ok) return err(NETERR[r && r.err] || 'Chưa xác nhận được, thử lại.');
+        return await finish(r, { av: AV.av, ph: AV.ph });
       } catch (e) { err('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); }
       finally { busy = false; okBtn.disabled = false; }
     });
+  }
+  function renderProfNet() {
+    const NET = window.XSTK_NET, P = S.profile || {}, AV = { av: P.av != null ? P.av : 0, ph: P.ph || '' };
+    app.innerHTML = `<h1 class="pt">Hồ sơ của bạn</h1>
+    <div class="card regc">
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+      ${P.us ? `<p class="sub">Tài khoản: <b>${esc(P.us)}</b></p>` : ''}
+      ${avPickerHTML(AV)}
+      <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" value="${esc(P.nm || '')}">
+      <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" value="${esc(P.cl || '')}"></div>
+      <div><label class="lbl" for="r-kh">Khóa</label><input id="r-kh" class="txt-in" maxlength="4" value="${esc(P.kh || '')}"></div></div>
+      <label class="lbl" for="r-em">Email sinh viên</label><input id="r-em" class="txt-in" type="email" value="${esc(P.em || '')}" disabled>
+      <div class="fbk bad-t" id="r-err" hidden></div>
+      <div class="row"><button class="go" id="r-ok">Lưu thay đổi</button><button class="ghost" id="r-back">Quay lại</button><button class="ghost" id="r-lo">Đăng xuất</button><button class="ghost danger" id="r-out">Xóa tài khoản và rút khỏi bảng xếp hạng</button></div>
+    </div>`;
+    const err = m => { const e = $('#r-err'); e.hidden = !m; e.textContent = m || ''; };
+    bindAvatar(AV);
+    $('#r-back').addEventListener('click', () => go({ name: 'rank' }));
+    $('#r-ok').addEventListener('click', async () => {
+      const nm = $('#r-nm').value.trim().replace(/\s+/g, ' '), cl = $('#r-cl').value.trim().toUpperCase(), khr = $('#r-kh').value.trim().toUpperCase();
+      if (!NAME_RE.test(nm) || nm.split(' ').length < 2) return err('Họ và tên cần viết đầy đủ, ít nhất hai từ, không có chữ số.');
+      if (!CLS_RE.test(cl)) return err('Lớp chưa hợp lệ.');
+      const m = /^K?(\d{2})$/.exec(khr); if (!m) return err('Khóa nhập dạng K49 hoặc 49.');
+      S.profile = Object.assign({}, S.profile, { nm, cl, kh: 'K' + m[1], av: AV.av, ph: AV.ph }); save(); lastBoard = ''; await doSync(); go({ name: 'rank' });
+    });
+    $('#r-lo').addEventListener('click', () => { NET.clearSession(); uid = null; cloudOk = false; S.profile = null; lastBoard = ''; lastState = ''; regMode = 'login'; save(); go({ name: 'reg' }); });
     const out = $('#r-out');
-    if (out) out.addEventListener('click', async () => {
-      if (!out.dataset.sure) { out.dataset.sure = 1; out.textContent = 'Bấm lại để rút'; return; }
+    out.addEventListener('click', async () => {
+      if (!out.dataset.sure) { out.dataset.sure = 1; out.textContent = 'Bấm lại để xóa hẳn tài khoản'; return; }
       try { await NET.leave(); } catch (e) {}
-      NET.clearSession(); uid = null; cloudOk = false; S.profile = null; lastBoard = ''; save(); go({ name: 'rank' });
+      NET.clearSession(); uid = null; cloudOk = false; S.profile = null; lastBoard = ''; regMode = 'reg'; save(); go({ name: 'rank' });
     });
   }
 
@@ -360,6 +429,7 @@
     const al = $('#adlink'); if (al) { al.addEventListener('click', e => { e.preventDefault(); $('#adbox').hidden = false; $('#adkey').focus(); });
       $('#adgo').addEventListener('click', async () => { const NET = window.XSTK_NET; NET.setAdminKey($('#adkey').value.trim()); let ok = false; try { const r = await NET.adminList(); ok = !!(r && r.ok); } catch (e) {} if (ok) { isAdmin = true; render(); } else { NET.setAdminKey(''); $('#aderr').textContent = 'Mã chưa đúng.'; } }); }
     $$('.chip').forEach(b => b.addEventListener('click', () => { view.b = b.dataset.b; $$('.chip').forEach(x => x.setAttribute('aria-selected', x === b)); paint(); }));
+    if (!dbh && !window.claude) { $('#rk').innerHTML = '<p class="sub">Bảng xếp hạng chưa được kết nối máy chủ. Quản trị viên cần làm theo hướng dẫn trong file SETUP.md rồi dán link máy chủ vào config.js. Tiến trình học vẫn lưu trên máy bạn như bình thường.</p>'; return; }
     if (!dbh) { $('#rk').innerHTML = '<p class="sub">Bảng xếp hạng cần đăng nhập Claude. Hãy mở app bằng link được mời khi đã đăng nhập, tiến trình học vẫn lưu trên máy bạn như bình thường.</p>'; return; }
     const tmo = setTimeout(() => { const c = $('#rk'); if (c && /Đang tải/.test(c.textContent)) c.innerHTML = '<p class="sub">Tải lâu hơn dự kiến. Thử mở lại trang nhé.</p>'; }, 10000);
     const stops = [];
