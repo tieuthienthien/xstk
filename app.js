@@ -247,7 +247,7 @@
     const noDb = !dbh;
     app.innerHTML = `<h1 class="pt">${S.profile ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
     <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <33</p>
       ${noDb ? (window.claude ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : '<p class="sub">Đăng ký chưa mở vì máy chủ bảng xếp hạng chưa được kết nối. Quản trị viên cần làm theo file SETUP.md và dán link vào config.js.</p>') : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
