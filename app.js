@@ -50,7 +50,7 @@
     const P = S.profile;
     const ch = CHS.map(c => { const p = chProgress(c); return [p.done, S.rbest[c.n] == null ? null : Math.round(S.rbest[c.n] * 100) / 100]; });
     const wk = weekKey(new Date());
-    return { nm: P.nm, cl: P.cl, kh: P.kh, ch, xp: S.xp, wxp: S.wk === wk ? S.wxp : 0, wk, bs: S.bs || 0, days: S.days || 0, fa: [S.fa.n, S.fa.ok], rf: S.rf == null ? null : Math.round(S.rf * 100) / 100, rfd: S.rfd, at: Date.now() };
+    return { nm: P.nm, cl: P.cl, kh: P.kh, av: P.av | 0, ph: P.ph || '', ch, xp: S.xp, wxp: S.wk === wk ? S.wxp : 0, wk, bs: S.bs || 0, days: S.days || 0, fa: [S.fa.n, S.fa.ok], rf: S.rf == null ? null : Math.round(S.rf * 100) / 100, rfd: S.rfd, at: Date.now() };
   }
   function schedSync() { if (!dbh || !uid) return; clearTimeout(syncT); syncT = setTimeout(doSync, 3000); }
   async function doSync() {
@@ -65,17 +65,29 @@
     } catch (e) { syncState = 'err'; }
     const el = $('#syncnote'); if (el) el.textContent = syncNote();
   }
+  const joined = () => !!S.profile && (!window.XSTK_NET || !!uid);
   function syncNote() {
     if (!window.claude) return 'Tiến trình được lưu ngay trong trình duyệt của bạn.';
     if (!dbh) return 'Chưa đăng nhập Claude nên tiến trình chỉ lưu trên máy này và chưa vào bảng xếp hạng.';
     if (banned) return 'Tài khoản của bạn đã bị quản trị viên gỡ khỏi bảng xếp hạng.';
-    if (!S.profile) return profLoaded ? 'Bạn chưa đăng ký tham gia bảng xếp hạng.' : '';
+    if (!joined()) return profLoaded ? 'Bạn chưa đăng ký tham gia bảng xếp hạng.' : '';
     if (syncState === 'err') return 'Chưa gửi được tiến trình lên bảng xếp hạng (vẫn lưu trên máy này).';
     return 'Bạn đang tham gia bảng xếp hạng. Tiến trình tự đồng bộ giữa các thiết bị.';
   }
-  function rerenderIf(names) { if (names.includes(view.name) && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input'))) render(); }
-  if (!window.claude) { const t = $('[data-go=rank]'); if (t) t.hidden = true; }
-  (async function initShare() {
+  let regTouched = false;
+  app.addEventListener('input', e => { if (e.target && e.target.id && e.target.id.indexOf('r-') === 0) regTouched = true; });
+  function rerenderIf(names) { if (names.includes(view.name) && !(view.name === 'reg' && regTouched) && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input'))) render(); }
+  async function initNet() {
+    await null;
+    const NET = window.XSTK_NET, sess = NET.session();
+    dbh = NET.db(); profLoaded = true; cloudOk = !!sess; if (sess) uid = sess.id;
+    isAdmin = !!NET.adminKey();
+    dbh.onBanned = () => { banned = true; rerenderIf(['home', 'rank', 'reg']); };
+    dbh.onResult = ok => { syncState = ok ? 'ok' : 'err'; const el = $('#syncnote'); if (el) el.textContent = syncNote(); };
+    if (sess) schedSync();
+    rerenderIf(['home', 'rank', 'reg']);
+  }
+  async function initShare() {
     try {
       const [db, user] = await Promise.all([window.claude && claude.use('db'), window.claude && claude.use('user')]);
       if (!db || !user) return;
@@ -96,7 +108,13 @@
         schedSync();
       });
     } catch (e) {}
-  })();
+  }
+  (function startShare(tries) {
+    if (window.claude) return initShare();
+    if (window.XSTK_NET) return initNet();
+    if (tries < 4) return setTimeout(() => startShare(tries + 1), 600);
+    const t = $('[data-go=rank]'); if (t) t.hidden = true;
+  })(0);
 
   const chInfo = n => CHS.find(c => c.n === n);
   const byCh = n => MC.filter(q => q.c === n);
@@ -165,14 +183,57 @@
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>'
   };
 
+
+  /* ---------- avatar ---------- */
+  const PH_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  function avHTML(av, ph, size) {
+    if (ph && ph.length < 12000 && PH_RE.test(ph)) return `<img class="avimg" src="${ph}" width="${size}" height="${size}" alt="">`;
+    const A = window.AVATARS && window.AVATARS[(+av || 0) % 50];
+    return A ? A.svg(size) : '';
+  }
+  function resizePhoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+        const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 96, 96); x.drawImage(img, sx, sy, s, s, 0, 0, 96, 96);
+        let out = ''; for (const q of [0.72, 0.6, 0.48, 0.36]) { out = c.toDataURL('image/jpeg', q); if (out.length < 7500) break; }
+        URL.revokeObjectURL(url); out.length < 9000 ? res(out) : rej(new Error('big'));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad')); };
+      img.src = url;
+    });
+  }
+  function avPickerHTML(AV) {
+    return `<div class="avp"><div class="avp-cur" id="avcur">${avHTML(AV.av, AV.ph, 72)}</div><div class="avp-b"><b>Ảnh đại diện</b><p class="small">Chọn một con vật hoặc tải ảnh của bạn. Ảnh được thu nhỏ và hiện công khai trên bảng xếp hạng.</p><div class="row"><button type="button" class="ghost sm" id="avup">Tải ảnh của bạn</button><button type="button" class="ghost sm" id="avrm"${AV.ph ? '' : ' hidden'}>Bỏ ảnh, dùng avatar</button></div><input type="file" id="avfile" accept="image/*" hidden><div class="fbk bad-t" id="av-err" hidden></div></div></div>
+    <div class="avgrid" id="avgrid" role="radiogroup" aria-label="Chọn avatar">${window.AVATARS.map((x, i) => `<button type="button" class="avb${!AV.ph && i === AV.av ? ' on' : ''}" data-i="${i}" role="radio" aria-checked="${!AV.ph && i === AV.av}" title="${esc(x.n)}">${x.svg(46)}</button>`).join('')}</div>`;
+  }
+  function bindAvatar(AV) {
+    regTouched = false;
+    app.addEventListener('click', function mark(e) { if (e.target.closest && e.target.closest('.avp,.avgrid')) regTouched = true; if (view.name !== 'reg') app.removeEventListener('click', mark); });
+    const cur = () => { $('#avcur').innerHTML = avHTML(AV.av, AV.ph, 72); $('#avrm').hidden = !AV.ph; $$('.avb').forEach(b => { const on = !AV.ph && +b.dataset.i === AV.av; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
+    $('#avgrid').addEventListener('click', e => { const b = e.target.closest('.avb'); if (!b) return; AV.av = +b.dataset.i; AV.ph = ''; cur(); });
+    $('#avup').addEventListener('click', () => $('#avfile').click());
+    $('#avrm').addEventListener('click', () => { AV.ph = ''; cur(); });
+    $('#avfile').addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0], er = $('#av-err'); er.hidden = true; if (!f) return;
+      if (!/^image\//.test(f.type)) { er.hidden = false; er.textContent = 'Hãy chọn một file ảnh.'; return; }
+      try { AV.ph = await resizePhoto(f); cur(); } catch (x) { er.hidden = false; er.textContent = 'Không dùng được ảnh này, thử ảnh khác nhé.'; }
+      e.target.value = '';
+    });
+  }
+
   /* ---------- đăng ký vào lớp ---------- */
   function renderReg() {
-    const P = S.profile || {};
+    if (window.XSTK_NET) return renderRegNet();
+    const P = S.profile || {}, AV = { av: P.av != null ? P.av : Math.floor(Math.random() * 50), ph: P.ph || '' };
     const noDb = !dbh;
     app.innerHTML = `<h1 class="pt">${S.profile ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
     <div class="card regc">
       <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
       ${noDb ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : ''}
+      ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
       <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01" value="${esc(P.cl || '')}"></div>
       <div><label class="lbl" for="r-kh">Khóa</label><input id="r-kh" class="txt-in" maxlength="4" placeholder="Ví dụ: K49" value="${esc(P.kh || '')}"></div></div>
@@ -181,6 +242,7 @@
       <div class="fbk bad-t" id="r-err" hidden></div>
       <div class="row"><button class="go" id="r-ok"${noDb ? ' disabled' : ''}>${S.profile ? 'Lưu thay đổi' : 'Đăng ký'}</button><button class="ghost" id="r-back">${S.profile ? 'Quay lại' : 'Để sau'}</button>${S.profile ? '<button class="ghost danger" id="r-out">Rút khỏi bảng xếp hạng</button>' : ''}</div>
     </div>`;
+    bindAvatar(AV);
     const err = m => { const e = $('#r-err'); e.hidden = !m; e.textContent = m || ''; };
     $('#r-back').addEventListener('click', () => go({ name: S.profile ? 'rank' : 'home' }));
     $('#r-ok').addEventListener('click', async () => {
@@ -190,7 +252,7 @@
       const m = /^K?(\d{2})$/.exec(khr); if (!m) return err('Khóa nhập dạng K49 hoặc 49.');
       if (!EMAIL_RE.test(em)) return err('Dùng email sinh viên có đuôi @st.ueh.edu.vn.');
       err('');
-      S.profile = { nm, cl, kh: 'K' + m[1], em, reg: (S.profile && S.profile.reg) || Date.now() };
+      S.profile = { nm, cl, kh: 'K' + m[1], em, reg: (S.profile && S.profile.reg) || Date.now(), av: AV.av, ph: AV.ph };
       save(); lastBoard = ''; await doSync(); go({ name: 'rank' });
     });
     const out = $('#r-out');
@@ -201,7 +263,82 @@
     });
   }
 
+
+  /* ---------- đăng ký cho bản web tĩnh: xác nhận email bằng mã ---------- */
+  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi. Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
+  function renderRegNet() {
+    const NET = window.XSTK_NET, P = S.profile || {}, sess = NET.session(), edit = !!(S.profile && sess), AV = { av: P.av != null ? P.av : Math.floor(Math.random() * 50), ph: P.ph || '' };
+    app.innerHTML = `<h1 class="pt">${edit ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
+    <div class="card regc">
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+      ${avPickerHTML(AV)}
+      <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
+      <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01" value="${esc(P.cl || '')}"></div>
+      <div><label class="lbl" for="r-kh">Khóa</label><input id="r-kh" class="txt-in" maxlength="4" placeholder="Ví dụ: K49" value="${esc(P.kh || '')}"></div></div>
+      <label class="lbl" for="r-em">Email sinh viên</label><input id="r-em" class="txt-in" type="email" autocomplete="email" maxlength="80" placeholder="mssv@st.ueh.edu.vn" value="${esc(P.em || '')}"${edit ? ' disabled' : ''}>
+      <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
+      <p class="sub small">Họ tên, lớp và khóa hiện công khai trên bảng xếp hạng. Email chỉ quản trị viên thấy. Mỗi email chỉ có một tài khoản; đăng nhập lại trên máy khác bằng đúng email này.</p>
+      <div class="fbk bad-t" id="r-err" hidden></div>
+      <div class="row"><button class="go" id="r-ok">${edit ? 'Lưu thay đổi' : 'Gửi mã xác nhận'}</button><button class="ghost" id="r-back">${edit ? 'Quay lại' : 'Để sau'}</button>${edit ? '<button class="ghost danger" id="r-out">Rút khỏi bảng xếp hạng</button>' : ''}</div>
+    </div>`;
+    const err = m => { const e = $('#r-err'); e.hidden = !m; e.textContent = m || ''; };
+    bindAvatar(AV);
+    const okBtn = $('#r-ok'); let step = edit ? 'edit' : 'send', busy = false;
+    $('#r-back').addEventListener('click', () => go({ name: edit ? 'rank' : 'home' }));
+    function read() {
+      const nm = $('#r-nm').value.trim().replace(/\s+/g, ' '), cl = $('#r-cl').value.trim().toUpperCase(), khr = $('#r-kh').value.trim().toUpperCase(), em = $('#r-em').value.trim().toLowerCase();
+      if (!NAME_RE.test(nm) || nm.split(' ').length < 2) { err('Họ và tên cần viết đầy đủ, ít nhất hai từ, không có chữ số.'); return null; }
+      if (!CLS_RE.test(cl)) { err('Lớp chưa hợp lệ.'); return null; }
+      const m = /^K?(\d{2})$/.exec(khr); if (!m) { err('Khóa nhập dạng K49 hoặc 49.'); return null; }
+      if (!EMAIL_RE.test(em)) { err('Dùng email sinh viên có đuôi @st.ueh.edu.vn.'); return null; }
+      err(''); return { nm, cl, kh: 'K' + m[1], em };
+    }
+    okBtn.addEventListener('click', async () => {
+      if (busy) return; const v = read(); if (!v) return;
+      busy = true; okBtn.disabled = true;
+      try {
+        if (step === 'edit') { S.profile = Object.assign({}, S.profile, { nm: v.nm, cl: v.cl, kh: v.kh, av: AV.av, ph: AV.ph }); save(); lastBoard = ''; await doSync(); go({ name: 'rank' }); return; }
+        if (step === 'send') {
+          const r = await NET.requestCode(v.em);
+          if (!r || !r.ok) { err(NETERR[r && r.err] || 'Chưa gửi được mã, thử lại sau.'); return; }
+          if (r.skip) step = 'code';
+          else { step = 'code'; $('#r-code').hidden = false; $('#r-em').disabled = true; okBtn.textContent = 'Xác nhận'; $('#r-cd').focus(); return; }
+        }
+        const r = await NET.verify({ email: v.em, code: ($('#r-cd').value || '').trim(), nm: v.nm, cl: v.cl, kh: v.kh });
+        if (!r || !r.ok) { err(NETERR[r && r.err] || 'Chưa xác nhận được, thử lại.'); return; }
+        NET.setSession({ id: r.id, token: r.token });
+        if (r.state) { try { const rs = JSON.parse(r.state); if ((rs.rev || 0) > (S.rev || 0)) { S = Object.assign(S, rs); } } catch (e) {} }
+        S.profile = { nm: r.nm, cl: r.cl, kh: r.kh, em: v.em, reg: Date.now(), av: AV.av, ph: AV.ph };
+        uid = r.id; cloudOk = true; banned = false; lastBoard = ''; lastState = '';
+        save(); renderStats(); renderLang(); await doSync(); go({ name: 'rank' });
+      } catch (e) { err('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); }
+      finally { busy = false; okBtn.disabled = false; }
+    });
+    const out = $('#r-out');
+    if (out) out.addEventListener('click', async () => {
+      if (!out.dataset.sure) { out.dataset.sure = 1; out.textContent = 'Bấm lại để rút'; return; }
+      try { await NET.leave(); } catch (e) {}
+      NET.clearSession(); uid = null; cloudOk = false; S.profile = null; lastBoard = ''; save(); go({ name: 'rank' });
+    });
+  }
+
   /* ---------- bảng xếp hạng ---------- */
+
+  /* vương miện: hạng 1 lộng lẫy nhất, giảm dần ở hạng 2 và 3 */
+  function crownSVG(k) {
+    if (k === 0) return `<svg viewBox="0 0 64 44" width="64" height="44" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".55" stop-color="#ffcf3f"/><stop offset="1" stop-color="#f0a21c"/></linearGradient></defs>
+      <path d="M8 36 L4 12 L18 24 L26 6 L32 22 L38 6 L46 24 L60 12 L56 36Z" fill="url(#gg)" stroke="#d9911a" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="8" y="33" width="48" height="8" rx="3" fill="#ffc83a" stroke="#d9911a" stroke-width="2"/>
+      <circle cx="4" cy="11" r="3.4" fill="#ff7aa8" stroke="#d9911a" stroke-width="1.4"/><circle cx="26" cy="5" r="3.4" fill="#7ad7ff" stroke="#d9911a" stroke-width="1.4"/><circle cx="38" cy="5" r="3.4" fill="#7ad7ff" stroke="#d9911a" stroke-width="1.4"/><circle cx="60" cy="11" r="3.4" fill="#ff7aa8" stroke="#d9911a" stroke-width="1.4"/>
+      <circle cx="32" cy="15" r="4.2" fill="#ff5a7a" stroke="#d9911a" stroke-width="1.4"/><circle cx="20" cy="37" r="2.2" fill="#fff"/><circle cx="32" cy="37" r="2.2" fill="#ff7aa8"/><circle cx="44" cy="37" r="2.2" fill="#fff"/>
+      <path class="spk" d="M58 22 l1.6 3.6 3.6 1.6 -3.6 1.6 -1.6 3.6 -1.6 -3.6 -3.6 -1.6 3.6 -1.6Z" fill="#fff"/><path class="spk s2" d="M6 24 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2Z" fill="#fff"/></svg>`;
+    if (k === 1) return `<svg viewBox="0 0 56 38" width="52" height="36" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fd"/><stop offset="1" stop-color="#b9c3da"/></linearGradient></defs>
+      <path d="M7 31 L4 12 L17 22 L28 6 L39 22 L52 12 L49 31Z" fill="url(#sg)" stroke="#8d99b8" stroke-width="2" stroke-linejoin="round"/><rect x="7" y="28" width="42" height="7" rx="3" fill="#d3dbec" stroke="#8d99b8" stroke-width="2"/>
+      <circle cx="4" cy="11" r="2.8" fill="#fff" stroke="#8d99b8" stroke-width="1.4"/><circle cx="28" cy="5" r="2.8" fill="#fff" stroke="#8d99b8" stroke-width="1.4"/><circle cx="52" cy="11" r="2.8" fill="#fff" stroke="#8d99b8" stroke-width="1.4"/><circle cx="28" cy="31.5" r="2" fill="#7ab6f0"/></svg>`;
+    return `<svg viewBox="0 0 48 34" width="42" height="30" aria-hidden="true"><defs><linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0a8"/><stop offset="1" stop-color="#d98a58"/></linearGradient></defs>
+      <path d="M6 28 L4 12 L15 20 L24 8 L33 20 L44 12 L42 28Z" fill="url(#bg2)" stroke="#b86e3e" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="25" width="36" height="6" rx="2.5" fill="#e6a173" stroke="#b86e3e" stroke-width="2"/>
+      <circle cx="24" cy="28" r="1.8" fill="#fff"/></svg>`;
+  }
   const doneOf = r => (r.ch || []).reduce((s, x) => s + (x[0] || 0), 0);
   const mmss = s => s == null ? '' : Math.floor(s / 60) + ' phút ' + String(s % 60).padStart(2, '0') + ' giây';
   const BOARDS = {
@@ -213,13 +350,15 @@
     acc: { t: 'Chính xác', max: 1, v: r => r.fa && r.fa[0] >= 50 ? r.fa[1] / r.fa[0] : 0, f: r => Math.round(100 * r.fa[1] / r.fa[0]) + '% (' + r.fa[1] + '/' + r.fa[0] + ' câu lần đầu)', min: 0.0001 }
   };
   const BDESC = { prog: 'Số bậc đã hoàn thành trên lộ trình.', test: 'Tổng điểm test tốt nhất của 10 chương, chỉ tính bài làm hợp lệ.', week: 'XP kiếm được trong tuần này, reset mỗi thứ Hai.', streak: 'Chuỗi ngày học liên tiếp dài nhất.', final: 'Điểm Final cao nhất, bằng điểm thì ai nhanh hơn xếp trước.', acc: 'Tỉ lệ đúng ở lần làm đầu tiên của mỗi câu, cần ít nhất 50 câu.' };
-  let boardRows = [], privRows = {}, banRows = [];
+  let boardRows = [], privRows = {}, banRows = [], delArm = null;
   function renderRank() {
     const bk = view.b || 'prog';
     app.innerHTML = `<h1 class="pt">Bảng xếp hạng</h1><p class="sub white">Đua học cùng cả lớp. Xếp hạng chỉ tính điểm từ bài làm hợp lệ.</p>
     <div id="rk-top"></div>
     <div class="chips" role="tablist">${Object.keys(BOARDS).map(k => `<button class="chip" role="tab" data-b="${k}" aria-selected="${k === bk}">${BOARDS[k].t}</button>`).join('')}</div>
-    <div id="rk" class="card" style="padding:16px"><p class="sub">Đang tải bảng xếp hạng…</p></div><div id="adm"></div>`;
+    <div id="rk" class="lb"><div class="lb-body"><p class="sub">Đang tải bảng xếp hạng…</p></div></div><div id="adm"></div>${window.XSTK_NET && !isAdmin ? '<p class="sub small" style="margin-top:14px"><a href="#" id="adlink">Quản trị viên</a></p><div id="adbox" hidden><input id="adkey" class="txt-in" type="password" placeholder="Mã quản trị" autocomplete="off"><button class="go" id="adgo">Vào</button> <span id="aderr" class="bad-t"></span></div>' : ''}`;
+    const al = $('#adlink'); if (al) { al.addEventListener('click', e => { e.preventDefault(); $('#adbox').hidden = false; $('#adkey').focus(); });
+      $('#adgo').addEventListener('click', async () => { const NET = window.XSTK_NET; NET.setAdminKey($('#adkey').value.trim()); let ok = false; try { const r = await NET.adminList(); ok = !!(r && r.ok); } catch (e) {} if (ok) { isAdmin = true; render(); } else { NET.setAdminKey(''); $('#aderr').textContent = 'Mã chưa đúng.'; } }); }
     $$('.chip').forEach(b => b.addEventListener('click', () => { view.b = b.dataset.b; $$('.chip').forEach(x => x.setAttribute('aria-selected', x === b)); paint(); }));
     if (!dbh) { $('#rk').innerHTML = '<p class="sub">Bảng xếp hạng cần đăng nhập Claude. Hãy mở app bằng link được mời khi đã đăng nhập, tiến trình học vẫn lưu trên máy bạn như bình thường.</p>'; return; }
     const tmo = setTimeout(() => { const c = $('#rk'); if (c && /Đang tải/.test(c.textContent)) c.innerHTML = '<p class="sub">Tải lâu hơn dự kiến. Thử mở lại trang nhé.</p>'; }, 10000);
@@ -239,26 +378,32 @@
     const maxV = B.max || Math.max(1, ...rows.map(r => r._v));
     const meIdx = rows.findIndex(r => r.id === uid);
     const note = banned ? '<div class="card regnote">Tài khoản của bạn đã bị quản trị viên gỡ khỏi bảng xếp hạng.</div>'
-      : !S.profile ? '<div class="card regnote"><span>Bạn chưa có tên trên bảng. Đăng ký để đua cùng cả lớp.</span><button class="go" id="goreg">Đăng ký</button></div>'
-      : `<div class="card regnote"><span><b>${esc(S.profile.nm)}</b> · ${esc(S.profile.cl)} · ${esc(S.profile.kh)}${meIdx >= 0 ? ' · hạng <b>' + (meIdx + 1) + '/' + rows.length + '</b> ở bảng ' + B.t : ''}</span><button class="ghost" id="goreg">Sửa hồ sơ</button></div>`;
+      : !joined() ? '<div class="card regnote"><span>Bạn chưa có tên trên bảng. Đăng ký để đua cùng cả lớp.</span><button class="go" id="goreg">Đăng ký</button></div>'
+      : `<div class="card regnote"><span class="me-b">${avHTML(S.profile.av, S.profile.ph, 40)}<span><b>${esc(S.profile.nm)}</b> · ${esc(S.profile.cl)} · ${esc(S.profile.kh)}${meIdx >= 0 ? ' · hạng <b>' + (meIdx + 1) + '/' + rows.length + '</b> ở bảng ' + B.t : ''}</span><button class="ghost" id="goreg">Sửa hồ sơ</button></div>`;
     $('#rk-top').innerHTML = note;
     const gr = $('#goreg'); if (gr) gr.addEventListener('click', () => go({ name: 'reg' }));
-    const medal = i => i < 3 ? ' m' + (i + 1) : '';
     const body = rows.length ? rows.map((r, i) => {
       const pv = privRows[r.id] || {}, fl = pv.fl || {};
       const sus = (fl.fast || 0) > 0 || (fl.paste || 0) > 3 || (fl.blur || 0) > 10;
       const dup = pv.em && Object.values(privRows).filter(p => p.em === pv.em).length > 1;
-      const adm = isAdmin ? `<div class="adm-r"><span>${esc(pv.em || 'chưa có email')}</span>${sus ? `<em class="flag">Nghi vấn: nộp nhanh ×${fl.fast || 0}, rời tab ×${fl.blur || 0}, dán ×${fl.paste || 0}</em>` : ''}${dup ? '<em class="flag">Trùng email</em>' : ''}<button class="ghost sm" data-del="${esc(r.id)}">Xóa tài khoản</button></div>` : '';
-      return `<li class="rk-r${r.id === uid ? ' me' : ''}"><span class="rkn${medal(i)}">${i + 1}</span><div class="rk-m"><b>${esc(r.nm)}</b><small>${esc(r.cl || '')} · ${esc(r.kh || '')}</small><div class="prog"><i style="width:${Math.min(100, Math.round(100 * r._v / maxV))}%"></i></div>${adm}</div><span class="rk-v">${esc(B.f(r))}</span></li>`;
+      const adm = isAdmin ? `<div class="adm-r"><span>${esc(pv.em || 'chưa có email')}</span>${sus ? `<em class="flag">Nghi vấn: nộp nhanh ×${fl.fast || 0}, rời tab ×${fl.blur || 0}, dán ×${fl.paste || 0}</em>` : ''}${dup ? '<em class="flag">Trùng email</em>' : ''}<button class="ghost sm" data-del="${esc(r.id)}">${delArm === r.id ? 'Bấm lại để xóa' : 'Xóa tài khoản'}</button></div>` : '';
+      return `<li class="rk-r${r.id === uid ? ' me' : ''}"><span class="rkn">${i + 1}</span><span class="rk-av">${avHTML(r.av, r.ph, 40)}</span><div class="rk-m"><b>${esc(r.nm)}</b><small>${esc(r.cl || '')} · ${esc(r.kh || '')}</small><div class="prog"><i style="width:${Math.min(100, Math.round(100 * r._v / maxV))}%"></i></div>${adm}</div><span class="rk-v">${esc(B.f(r))}</span></li>`;
     }).join('') : '<li class="sub">Chưa có ai ở bảng này. Hãy là người đầu tiên.</li>';
     const ban = isAdmin && banRows.length ? `<details class="card" style="padding:14px;margin-top:14px"><summary><b>Tài khoản đã xóa (${banRows.length})</b></summary>${banRows.map(b => `<div class="adm-r"><span>${esc(b.nm || b.id)}</span><button class="ghost sm" data-res="${esc(b.id)}">Khôi phục</button></div>`).join('')}</details>` : '';
-    box.innerHTML = `<p class="sub" style="margin:0 0 10px">${BDESC[bk]}</p><ol class="rk-l">${body}</ol>`;
+    const ORD = ['1ST', '2ND', '3RD'];
+    const pod = k => {
+      const r = rows[k];
+      const av = r ? avHTML(r.av, r.ph, k === 0 ? 92 : 72) : `<svg viewBox="0 0 100 100" width="${k === 0 ? 92 : 72}" height="${k === 0 ? 92 : 72}" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#f3effc"/><circle cx="50" cy="38" r="17" fill="#d9d2ee"/><path d="M18 92 Q18 62 50 62 Q82 62 82 92Z" fill="#d9d2ee"/></svg>`;
+      return `<div class="pod p${k + 1}${r ? '' : ' empty'}"><div class="crown c${k + 1}">${crownSVG(k)}</div><div class="pring">${av}</div><div class="rib">${r ? esc(r.nm) : ORD[k]}</div><div class="pv">${r ? esc(B.f(r)) : '&nbsp;'}</div></div>`;
+    };
+    box.innerHTML = `<div class="lb-head"><div class="lb-t"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 3h10v5a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4M17 5h4v2a4 4 0 01-4 4M12 13v4M8 21h8M10 17h4" fill="#ffd54a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>BẢNG XẾP HẠNG · ${esc(B.t.toUpperCase())}</div><div class="podium">${pod(1)}${pod(0)}${pod(2)}</div></div><div class="lb-body"><p class="sub" style="margin:0 0 10px">${BDESC[bk]}</p><ol class="rk-l">${body}</ol></div>`;
     $('#adm').innerHTML = ban;
   }
   app.addEventListener('click', async e => {
     const d = e.target.closest && e.target.closest('[data-del]'), rs = e.target.closest && e.target.closest('[data-res]');
     if (d && isAdmin) {
-      if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Bấm lại để xóa'; return; }
+      if (delArm !== d.dataset.del) { delArm = d.dataset.del; d.textContent = 'Bấm lại để xóa'; setTimeout(() => { if (delArm === d.dataset.del) { delArm = null; paint(); } }, 5000); return; }
+      delArm = null;
       const id = d.dataset.del, row = boardRows.find(r => r.id === id) || {};
       try { await dbh.doc('banned/' + id).set({ nm: row.nm || '', at: Date.now() }); await dbh.doc('board/' + id).delete(); await dbh.doc('private/' + id).delete(); } catch (er) { d.textContent = 'Không xóa được'; }
     }
@@ -285,7 +430,7 @@
       </div>
       <div class="hero-a" aria-hidden="true">${window.sunflowerSVG(150)}</div>
     </section>
-    ${dbh && profLoaded && !S.profile && !banned ? `<div class="card regnote"><span><b>Đua học cùng cả lớp.</b> Đăng ký để có tên trên bảng xếp hạng.</span><button class="go" id="regh">Đăng ký</button></div>` : ''}
+    ${dbh && profLoaded && !joined() && !banned ? `<div class="card regnote"><span><b>Đua học cùng cả lớp.</b> Đăng ký để có tên trên bảng xếp hạng.</span><button class="go" id="regh">Đăng ký</button></div>` : ''}
     <h2 class="sec">Lộ trình 10 chương</h2>
     <div class="grid" id="chs"></div>
     <div class="card acts final-card"><div><b>Đề Final</b><p class="sub">30 câu trắc nghiệm (5 điểm) và 5 câu tự luận (5 điểm), trộn từ cả 10 chương, 90 phút.${S.finalBest != null ? ' Điểm cao nhất: ' + fmtScore(S.finalBest) + '/10.' : ''}</p></div><button class="go" id="fin2">Vào phòng thi</button></div>`;

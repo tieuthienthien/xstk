@@ -207,6 +207,7 @@ main:has(.lessonfoot){padding-bottom:130px}
 .txt-in:focus{outline:none;border-color:#a9b4ee;box-shadow:0 0 0 4px #e3e6fb}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .small{font-size:13px}
+#adlink{color:var(--ink);font-weight:700}
 .danger{color:#b4506a}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px}
 .chip{border:2px solid #dcd7f2;background:rgba(255,255,255,.85);border-radius:999px;padding:8px 14px;font-weight:700;color:var(--mut);white-space:nowrap;min-height:40px}
@@ -223,6 +224,45 @@ main:has(.lessonfoot){padding-bottom:130px}
 .flag{font-style:normal;background:#ffe3e3;color:#a43d4f;border-radius:8px;padding:2px 8px;font-weight:700}
 .ghost.sm{padding:4px 10px;min-height:0;font-size:12px}
 @media (max-width:620px){.lg img{height:28px}.credit{font-size:11px}.rk-v{max-width:34%}.two{grid-template-columns:1fr}.tabs button{padding:8px 6px!important;font-size:13px!important}}
+
+/* avatar + bảng vinh danh */
+.avimg{border-radius:50%;object-fit:cover;display:block}
+.avp{display:flex;gap:14px;align-items:center;margin:2px 0 12px}
+.avp-cur{flex:none;width:72px;height:72px;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 0 0 3px #fff,0 0 0 5px #c9bdf2}
+.avp-b p{margin:2px 0 8px}
+.avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;max-height:230px;overflow-y:auto;padding:6px;border-radius:16px;background:rgba(255,255,255,.55);margin-bottom:8px}
+.avb{border:0;background:none;padding:2px;border-radius:50%;line-height:0;cursor:pointer;min-height:0;transition:transform .15s}
+.avb:hover{transform:scale(1.1)}
+.avb.on{box-shadow:0 0 0 3px #fff,0 0 0 6px #ff9f6b}
+.me-b{display:flex;align-items:center;gap:10px}
+.rk-av{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;line-height:0;background:#fff}
+.lb{border-radius:24px;overflow:hidden;background:rgba(255,251,240,.95);box-shadow:0 10px 0 rgba(150,130,200,.18),0 18px 30px rgba(120,110,170,.18)}
+.lb-head{background:linear-gradient(135deg,#b9a5f2 0%,#e9a6e0 55%,#ffb9c9 100%);padding:14px 16px 0;position:relative}
+.lb-t{display:flex;gap:8px;align-items:center;color:#fff;font-weight:800;font-size:13px;letter-spacing:.08em;text-shadow:0 1px 4px rgba(120,70,160,.4)}
+.lb-body{padding:16px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:clamp(8px,4vw,34px);padding:6px 0 0}
+.pod{display:flex;flex-direction:column;align-items:center;width:clamp(86px,26vw,132px);position:relative;padding-bottom:12px}
+.pod.p1{margin-bottom:22px}
+.crown{line-height:0;margin-bottom:-12px;position:relative;z-index:2;animation:bob 2.8s ease-in-out infinite}
+.pod.p2 .crown{animation-delay:.4s}.pod.p3 .crown{animation-delay:.8s}
+.c1{filter:drop-shadow(0 3px 6px rgba(255,190,60,.7))}
+.pring{border-radius:50%;line-height:0;background:#fff;padding:4px;box-shadow:0 6px 14px rgba(90,60,140,.25)}
+.pring>*{border-radius:50%;overflow:hidden}
+.p1 .pring{background:linear-gradient(135deg,#fff3a8,#ffc83a,#ff9fb4);padding:5px;animation:glow 2.4s ease-in-out infinite}
+.p2 .pring{background:linear-gradient(135deg,#ffffff,#b9c3da)}
+.p3 .pring{background:linear-gradient(135deg,#ffe0c4,#d98a58)}
+.pod.empty .pring{background:rgba(255,255,255,.55);border:2px dashed rgba(255,255,255,.9);opacity:.9}
+.pod.empty .crown{opacity:.75}
+.rib{margin-top:-10px;position:relative;z-index:3;min-width:86%;max-width:118%;padding:5px 16px;text-align:center;color:#fff;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;clip-path:polygon(0 0,100% 0,93% 50%,100% 100%,0 100%,7% 50%);text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.p1 .rib{background:linear-gradient(#ffb43a,#f08a1c);font-size:14px}
+.p2 .rib{background:linear-gradient(#a9b6d6,#7f8db3)}
+.p3 .rib{background:linear-gradient(#e8a070,#c87a4a)}
+.pv{margin-top:4px;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 3px rgba(90,40,140,.5);text-align:center;min-height:16px}
+.spk{animation:tw 1.8s ease-in-out infinite;transform-origin:center;transform-box:fill-box}.spk.s2{animation-delay:.9s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes glow{0%,100%{box-shadow:0 6px 14px rgba(90,60,140,.25),0 0 0 0 rgba(255,200,60,.0)}50%{box-shadow:0 6px 14px rgba(90,60,140,.25),0 0 22px 6px rgba(255,210,80,.65)}}
+@keyframes tw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.crown,.p1 .pring,.spk{animation:none}}
 </style>
 </head>
 <body>
@@ -244,9 +284,12 @@ main:has(.lessonfoot){padding-bottom:130px}
   <main class="wrap" id="app"></main>
   <footer class="wrap foot-c"><p>Nguồn kiến thức và tài liệu: <b>Dr. Nhat-Luong Nhieu</b> · Tác giả app: <b>TMT</b></p></footer>
 </div>
-<script src="art.js"></script>
-<script src="data_mcq.js"></script>
-<script src="data_content.js"></script>
-<script src="app.js"></script>
+<script src="art.js" charset="utf-8"></script>
+<script src="avatars.js" charset="utf-8"></script>
+<script src="data_mcq.js" charset="utf-8"></script>
+<script src="data_content.js" charset="utf-8"></script>
+<script src="config.js" charset="utf-8"></script>
+<script src="net.js" charset="utf-8"></script>
+<script src="app.js" charset="utf-8"></script>
 </body>
 </html>
