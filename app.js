@@ -247,7 +247,7 @@
     const noDb = !dbh;
     app.innerHTML = `<h1 class="pt">${S.profile ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
     <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
       ${noDb ? (window.claude ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : '<p class="sub">Đăng ký chưa mở vì máy chủ bảng xếp hạng chưa được kết nối. Quản trị viên cần làm theo file SETUP.md và dán link vào config.js.</p>') : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
@@ -281,7 +281,7 @@
 
 
   /* ---------- đăng ký cho bản web tĩnh: xác nhận email bằng mã ---------- */
-  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi (nhớ check mail rác nhee). Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', exists: 'Email này đã có tài khoản. Hãy chuyển sang Đăng nhập, hoặc bấm Quên mật khẩu.', usertaken: 'Tên tài khoản này đã có người dùng, chọn tên khác.', user: 'Tên tài khoản gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', pw: 'Mật khẩu cần từ 6 đến 64 ký tự.', login: 'Sai tài khoản hoặc mật khẩu.', locked: 'Nhập sai quá nhiều lần. Đợi khoảng 10 phút rồi thử lại.', noacct: 'Email này chưa có tài khoản.', noreset: 'Máy chủ đang tắt chức năng đặt lại mật khẩu bằng email. Nhờ quản trị viên hỗ trợ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
+  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi. Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', exists: 'Email này đã có tài khoản. Hãy chuyển sang Đăng nhập, hoặc bấm Quên mật khẩu.', usertaken: 'Tên tài khoản này đã có người dùng, chọn tên khác.', user: 'Tên tài khoản gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', pw: 'Mật khẩu cần từ 6 đến 64 ký tự.', login: 'Sai tài khoản hoặc mật khẩu.', locked: 'Nhập sai quá nhiều lần. Đợi khoảng 10 phút rồi thử lại.', noacct: 'Email này chưa có tài khoản.', noreset: 'Máy chủ đang tắt chức năng đặt lại mật khẩu bằng email. Nhờ quản trị viên hỗ trợ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
   const USER_RE = /^[a-z0-9][a-z0-9._]{2,19}$/;
   let regMode = 'reg'; /* reg | login | reset */
   function renderRegNet() {
@@ -291,7 +291,7 @@
     const tabs = `<div class="chips" role="tablist"><button class="chip" data-m="reg" aria-selected="${regMode === 'reg'}">Đăng ký</button><button class="chip" data-m="login" aria-selected="${regMode !== 'reg'}">Đăng nhập</button></div>`;
     const pwBox = (id, lbl, ac) => `<label class="lbl" for="${id}">${lbl}</label><input id="${id}" class="txt-in" type="password" maxlength="64" autocomplete="${ac}" placeholder="Từ 6 ký tự trở lên">`;
     let body;
-    if (regMode === 'reg') body = `<p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
+    if (regMode === 'reg') body = `<p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An">
       <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01"></div>
@@ -300,7 +300,7 @@
       <label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: an.nguyen49">
       ${pwBox('r-pw', 'Mật khẩu', 'new-password')}${pwBox('r-pw2', 'Nhập lại mật khẩu', 'new-password')}
       <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
-      <p class="sub small">Nhớ check mail rác nhenn.</p>`;
+      <p class="sub small">Họ tên, lớp, khóa và ảnh đại diện hiện công khai trên bảng xếp hạng. Email và mật khẩu không hiện ra. Mỗi email chỉ có một tài khoản.</p>`;
     else if (regMode === 'login') body = `<label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false">
       ${pwBox('r-pw', 'Mật khẩu', 'current-password')}
       <p class="sub small"><a href="#" id="r-forgot">Quên mật khẩu?</a></p>`;
@@ -379,7 +379,7 @@
     const NET = window.XSTK_NET, P = S.profile || {}, AV = { av: P.av != null ? P.av : 0, ph: P.ph || '' };
     app.innerHTML = `<h1 class="pt">Hồ sơ của bạn</h1>
     <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
       ${P.us ? `<p class="sub">Tài khoản: <b>${esc(P.us)}</b></p>` : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" value="${esc(P.nm || '')}">
@@ -590,7 +590,7 @@
     <article class="card lesson">
       <p class="kick">Chương ${c.n} · Bài ${view.i + 1}/${c.lessons.length}</p>
       <h1>${esc(l.h)}</h1>
-      <div class="lbody">${l.intro}</div>
+      <div class="lbody">${l.intro}</div>${window.figHTML ? figHTML(l.fig) : ''}
       <h2 class="h3">Công thức cần nhớ</h2>
       <ul class="keys">${l.key.map(k => `<li>${esc(k)}</li>`).join('')}</ul>
       <h2 class="h3">Ví dụ mẫu</h2>
@@ -700,7 +700,7 @@
   function essayCard(c, i, label) {
     const e = c.essays[i], k = c.n + '-' + i, d = document.createElement('article'); d.className = 'card essay';
     d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(e.lv)}">${esc(e.lv)}</span><b>${esc(label)}</b><small>Chương ${c.n}</small>${S.essay[k] === 1 ? '<em class="done">Đã đúng</em>' : ''}</div>
-      <p class="q">${esc(e.q)}</p>
+      <p class="q">${esc(e.q)}</p>${window.figHTML ? figHTML(e.fig) : ''}
       <label class="lbl" for="in-${k}">Đáp số (làm tròn 3 chữ số thập phân)${e.unit ? ', đơn vị: ' + esc(e.unit) : ''}</label>
       <div class="row ansrow"><input id="in-${k}" class="num-in" inputmode="decimal" autocomplete="off" placeholder="Ví dụ: 0,123"><button class="go small" data-chk>Kiểm tra</button><button class="ghost small" data-sol>Xem lời giải</button></div>
       <div class="fbk" hidden></div><div class="sol" hidden></div>`;
@@ -776,7 +776,7 @@
     });
     eq.forEach((x, ei) => {
       const d = document.createElement('article'); d.className = 'card essay';
-      d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(x.e.lv)}">${esc(x.e.lv)}</span><b>Câu ${cfg.nM + ei + 1}</b><small>Chương ${x.c.n}</small></div><p class="q">${esc(x.e.q)}</p>
+      d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(x.e.lv)}">${esc(x.e.lv)}</span><b>Câu ${cfg.nM + ei + 1}</b><small>Chương ${x.c.n}</small></div><p class="q">${esc(x.e.q)}</p>${window.figHTML ? figHTML(x.e.fig) : ''}
         <label class="lbl" for="e${ei}">Đáp số${x.e.unit ? ' (' + esc(x.e.unit) + ')' : ''}</label><input id="e${ei}" class="num-in" inputmode="decimal" autocomplete="off" placeholder="Ví dụ: 0,123"><div class="fbk" hidden></div><div class="sol" hidden></div>`;
       pb.appendChild(d);
     });
