@@ -300,7 +300,7 @@
       <label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: an.nguyen49">
       ${pwBox('r-pw', 'Mật khẩu', 'new-password')}${pwBox('r-pw2', 'Nhập lại mật khẩu', 'new-password')}
       <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
-      <p class="sub small">Nhớ check mail rác nhen.</p>`;
+      <p class="sub small">Nhớ check mail rác nhenn.</p>`;
     else if (regMode === 'login') body = `<label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false">
       ${pwBox('r-pw', 'Mật khẩu', 'current-password')}
       <p class="sub small"><a href="#" id="r-forgot">Quên mật khẩu?</a></p>`;
