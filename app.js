@@ -247,7 +247,7 @@
     const noDb = !dbh;
     app.innerHTML = `<h1 class="pt">${S.profile ? 'Hồ sơ của bạn' : 'Đăng ký vào lớp'}</h1>
     <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <33</p>
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
       ${noDb ? (window.claude ? '<p class="sub">Bạn cần mở app khi đã đăng nhập Claude (qua link được mời) thì mới đăng ký và vào bảng xếp hạng được.</p>' : '<p class="sub">Đăng ký chưa mở vì máy chủ bảng xếp hạng chưa được kết nối. Quản trị viên cần làm theo file SETUP.md và dán link vào config.js.</p>') : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An" value="${esc(P.nm || '')}">
@@ -291,7 +291,7 @@
     const tabs = `<div class="chips" role="tablist"><button class="chip" data-m="reg" aria-selected="${regMode === 'reg'}">Đăng ký</button><button class="chip" data-m="login" aria-selected="${regMode !== 'reg'}">Đăng nhập</button></div>`;
     const pwBox = (id, lbl, ac) => `<label class="lbl" for="${id}">${lbl}</label><input id="${id}" class="txt-in" type="password" maxlength="64" autocomplete="${ac}" placeholder="Từ 6 ký tự trở lên">`;
     let body;
-    if (regMode === 'reg') body = `<p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+    if (regMode === 'reg') body = `<p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" placeholder="Ví dụ: Nguyễn Văn An">
       <div class="two"><div><label class="lbl" for="r-cl">Lớp</label><input id="r-cl" class="txt-in" maxlength="20" placeholder="Ví dụ: KT01"></div>
@@ -379,7 +379,7 @@
     const NET = window.XSTK_NET, P = S.profile || {}, AV = { av: P.av != null ? P.av : 0, ph: P.ph || '' };
     app.innerHTML = `<h1 class="pt">Hồ sơ của bạn</h1>
     <div class="card regc">
-      <p class="note">Nhập đúng thông tin để tôn trọng tác giả! Tác giả là TMT</p>
+      <p class="note">Nhập đúng thông tin để tôn trọng tác giả <3</p>
       ${P.us ? `<p class="sub">Tài khoản: <b>${esc(P.us)}</b></p>` : ''}
       ${avPickerHTML(AV)}
       <label class="lbl" for="r-nm">Họ và tên</label><input id="r-nm" class="txt-in" autocomplete="name" maxlength="60" value="${esc(P.nm || '')}">
