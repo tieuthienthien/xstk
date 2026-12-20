@@ -38,6 +38,22 @@
   function renderStats() { $('#xp').textContent = S.xp; $('#streak').textContent = S.streak; }
 
   const MC = window.MCQ, CHS = window.CHAPTERS;
+  /* nút tài khoản luôn hiện trên thanh đầu trang */
+  function renderAcct() {
+    const b = $('#acct'); if (!b) return;
+    const on = typeof joined === 'function' && joined(), P = S.profile || {};
+    const key = on ? 'me:' + P.nm + ':' + P.av + ':' + (P.ph ? P.ph.length : 0) : 'in';
+    if (b.dataset.k === key) return; b.dataset.k = key;
+    if (on) { b.className = 'acctbtn me'; b.innerHTML = avHTML(P.av, P.ph, 26) + '<span class="an">' + esc((P.nm || '').split(' ').slice(-1)[0] || 'Hồ sơ') + '</span>'; b.title = 'Hồ sơ của bạn'; }
+    else { b.className = 'acctbtn'; b.textContent = window.XSTK_NET ? 'Đăng nhập' : 'Đăng ký'; b.title = 'Đăng nhập hoặc đăng ký để vào bảng xếp hạng'; }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#acct'); if (!b) return;
+    if (!(typeof joined === 'function' && joined())) regMode = 'login';
+    if (view.name === 'reg') render(); else go({ name: 'reg' });
+  });
+  setInterval(renderAcct, 700);
+
   /* ---------- tài khoản lớp, đồng bộ đám mây và xếp hạng ---------- */
   let dbh = null, userH = null, uid = null, isAdmin = false, profLoaded = false, banned = false, cloudOk = false;
   let syncT = null, lastBoard = '', lastState = '', syncState = 'off';
@@ -167,6 +183,7 @@
   let unsub = null, leavers = [];
   const leave = f => leavers.push(f);
   function render() {
+    try { renderAcct(); } catch (e) {}
     leavers.forEach(f => { try { f(); } catch (e) {} }); leavers = [];
     if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
     clearTimer(); clearTestHandler(); setTab();
