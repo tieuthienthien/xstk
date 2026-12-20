@@ -281,7 +281,7 @@
 
 
   /* ---------- đăng ký cho bản web tĩnh: xác nhận email bằng mã ---------- */
-  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi. Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', exists: 'Email này đã có tài khoản. Hãy chuyển sang Đăng nhập, hoặc bấm Quên mật khẩu.', usertaken: 'Tên tài khoản này đã có người dùng, chọn tên khác.', user: 'Tên tài khoản gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', pw: 'Mật khẩu cần từ 6 đến 64 ký tự.', login: 'Sai tài khoản hoặc mật khẩu.', locked: 'Nhập sai quá nhiều lần. Đợi khoảng 10 phút rồi thử lại.', noacct: 'Email này chưa có tài khoản.', noreset: 'Máy chủ đang tắt chức năng đặt lại mật khẩu bằng email. Nhờ quản trị viên hỗ trợ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
+  const NETERR = { email: 'Dùng email sinh viên có đuôi @st.ueh.edu.vn.', wait: 'Vừa gửi mã rồi (nhớ check mail rác nhee). Đợi khoảng một phút rồi thử lại nhé.', quota: 'Hôm nay hệ thống đã hết lượt gửi mã. Mai thử lại nhé.', nocode: 'Mã đã hết hạn hoặc chưa được gửi. Bấm gửi mã lại.', toomany: 'Nhập sai quá nhiều lần. Hãy gửi mã mới.', code: 'Mã chưa đúng.', banned: 'Email này đã bị quản trị viên gỡ khỏi bảng xếp hạng.', name: 'Họ và tên chưa hợp lệ.', cls: 'Lớp chưa hợp lệ.', kh: 'Khóa chưa hợp lệ.', exists: 'Email này đã có tài khoản. Hãy chuyển sang Đăng nhập, hoặc bấm Quên mật khẩu.', usertaken: 'Tên tài khoản này đã có người dùng, chọn tên khác.', user: 'Tên tài khoản gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.', pw: 'Mật khẩu cần từ 6 đến 64 ký tự.', login: 'Sai tài khoản hoặc mật khẩu.', locked: 'Nhập sai quá nhiều lần. Đợi khoảng 10 phút rồi thử lại.', noacct: 'Email này chưa có tài khoản.', noreset: 'Máy chủ đang tắt chức năng đặt lại mật khẩu bằng email. Nhờ quản trị viên hỗ trợ.', server: 'Máy chủ đang bận, thử lại sau.', busy: 'Máy chủ đang bận, thử lại sau.' };
   const USER_RE = /^[a-z0-9][a-z0-9._]{2,19}$/;
   let regMode = 'reg'; /* reg | login | reset */
   function renderRegNet() {
@@ -300,7 +300,7 @@
       <label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: an.nguyen49">
       ${pwBox('r-pw', 'Mật khẩu', 'new-password')}${pwBox('r-pw2', 'Nhập lại mật khẩu', 'new-password')}
       <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
-      <p class="sub small">Họ tên, lớp, khóa và ảnh đại diện hiện công khai trên bảng xếp hạng. Email và mật khẩu không hiện ra. Mỗi email chỉ có một tài khoản.</p>`;
+      <p class="sub small">Nhớ check mail rác nhen.</p>`;
     else if (regMode === 'login') body = `<label class="lbl" for="r-us">Tên tài khoản</label><input id="r-us" class="txt-in" autocomplete="username" maxlength="20" autocapitalize="none" spellcheck="false">
       ${pwBox('r-pw', 'Mật khẩu', 'current-password')}
       <p class="sub small"><a href="#" id="r-forgot">Quên mật khẩu?</a></p>`;
