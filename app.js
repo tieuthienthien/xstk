@@ -56,7 +56,9 @@
     S.mcq[id] = ok ? 1 : 0;
     return first;
   }
-  function renderStats() { $('#xp').textContent = S.xp; $('#streak').textContent = S.streak; }
+  /* chuỗi ngày chỉ còn hiệu lực nếu lần học gần nhất là hôm nay hoặc hôm qua; quá đó thì hiển thị 0 */
+  function liveStreak() { const n = new Date(), y = new Date(); y.setDate(y.getDate() - 1); return (S.last === dayKey(n) || S.last === dayKey(y)) ? (S.streak || 0) : 0; }
+  function renderStats() { $('#xp').textContent = S.xp; $('#streak').textContent = liveStreak(); }
 
   const MC = window.MCQ, CHS = window.CHAPTERS;
   /* nút tài khoản luôn hiện trên thanh đầu trang */
