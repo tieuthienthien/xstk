@@ -6,7 +6,7 @@
 <title>Ôn Xác suất thống kê</title>
 <meta name="claude:search" content="Ứng dụng học Xác suất thống kê cho kỹ thuật theo mười chương, vẽ như tranh Van Gogh màu pastel với bầu trời sao xoáy chuyển động nhẹ và hoa hướng dương. Lộ trình nhiều bậc kiểu Duolingo: bài giảng có ví dụ kỹ thuật, câu luyện, test cuối chương gồm 20 trắc nghiệm và 5 tự luận điền số, ngân hàng 500 câu trắc nghiệm, 100 bài tự luận có lời giải chi tiết và đề Final 90 phút.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="vendor/katex/katex.min.css?v=9">
+<link rel="stylesheet" href="vendor/katex/katex.min.css?v=11">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap">
 <style>
 /* Hướng thiết kế: tranh sơn dầu Van Gogh phối pastel; nội dung nằm trên các thẻ kem trong mờ phủ lên bầu trời xoáy. */
@@ -307,7 +307,7 @@ button,.opt,.chip,.nd{-webkit-tap-highlight-color:transparent;touch-action:manip
   .acctbtn svg,.acctbtn img{width:22px;height:22px}
   .langbtn{min-height:40px;padding:4px 8px;font-size:12px}
   /* thanh điều hướng dưới màn hình, dễ chạm bằng ngón cái */
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;order:0;flex:none;width:100%;margin:0;background:rgba(255,248,226,.98);border-top:2px solid #ffe08a;padding:6px 6px max(6px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);gap:2px;box-shadow:0 -6px 18px rgba(60,66,130,.12)}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;order:0;flex:none;width:100%;margin:0;background:rgba(255,248,226,.98);border-top:2px solid #ffe08a;padding:6px 6px max(6px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,1fr);gap:2px;box-shadow:0 -6px 18px rgba(60,66,130,.12)}
   .tabs button{padding:6px 2px!important;font-size:12px!important;min-height:48px;line-height:1.15;border-radius:14px;white-space:normal;word-break:keep-all}
   body:has(.foot) .tabs{display:none}
   main.wrap{padding-block:14px 96px}
@@ -338,6 +338,13 @@ button,.opt,.chip,.nd{-webkit-tap-highlight-color:transparent;touch-action:manip
   .txt-in,textarea,select,.num-in{font-size:16px}
 }
 @media (max-width:370px){.langbtn{padding:4px 6px}.acctbtn{max-width:96px}}
+
+.why{margin-top:16px;padding:12px 16px;border-radius:16px;background:var(--lav2);border:2px dashed var(--line);font-size:16px;line-height:1.6}
+.why b{display:block;font:700 15px var(--fd);color:#4a4e9a;margin-bottom:4px}.why p{margin:0}
+.tess .part{margin:8px 0;line-height:1.7}.tess .sol .part{margin:8px 0}.tess .sol>b{display:block;font:700 17px var(--fd);margin-bottom:4px}
+.tess .eh{flex-wrap:wrap}.tess .eh b{flex:1 1 200px}
+.spart{margin:14px 0 0}.spart h4{margin:0 0 6px;font:700 17px var(--fd);color:#4a4e9a}.spart ul{margin:0;padding-left:20px}.spart li{margin:7px 0;line-height:1.7}
+.tsol{margin-top:14px;padding:10px 14px;border-radius:14px;background:var(--lav2);border:2px dashed var(--line)}.tsol summary{cursor:pointer;font-weight:700;color:#4a4e9a}.tess .pill,.tess .eh small{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -348,7 +355,7 @@ button,.opt,.chip,.nd{-webkit-tap-highlight-color:transparent;touch-action:manip
   <header class="top"><div class="wrap">
     <button id="brand" aria-label="Về trang chủ"><i></i>Ôn XSTK</button>
     <nav class="tabs" aria-label="Điều hướng">
-      <button data-go="home">Lộ trình</button><button data-go="bank">Trắc nghiệm</button><button data-go="essays">Tự luận</button><button data-go="final">Final</button><button data-go="rank">Xếp hạng</button>
+      <button data-go="home">Lộ trình</button><button data-go="bank">Trắc nghiệm</button><button data-go="essays">Tự luận</button><button data-go="final">Final</button><button data-go="teach">Đề cương</button><button data-go="rank">Xếp hạng</button>
     </nav>
     <button id="acct" class="acctbtn" type="button">Đăng nhập</button>
     <button id="lang" class="langbtn" aria-label="Đổi ngôn ngữ câu hỏi trắc nghiệm">Việt + Anh</button>
@@ -360,16 +367,18 @@ button,.opt,.chip,.nd{-webkit-tap-highlight-color:transparent;touch-action:manip
   <main class="wrap" id="app"></main>
   <footer class="wrap foot-c"><p>Nguồn kiến thức và tài liệu: <b>Dr. Nhat-Luong Nhieu</b> · Tác giả app: <b>TMT</b></p></footer>
 </div>
-<script src="art.js?v=9" charset="utf-8"></script>
-<script src="avatars.js?v=9" charset="utf-8"></script>
-<script src="data_mcq.js?v=9" charset="utf-8"></script>
-<script src="data_content.js?v=9" charset="utf-8"></script>
-<script src="config.js?v=9" charset="utf-8"></script>
-<script src="net.js?v=9" charset="utf-8"></script>
-<script src="figs.js?v=9" charset="utf-8"></script>
-<script src="vendor/katex/katex.min.js?v=9"></script>
-<script src="vendor/katex/auto-render.min.js?v=9"></script>
-<script src="app.js?v=9" charset="utf-8"></script>
-<script src="math.js?v=9" charset="utf-8"></script>
+<script src="art.js?v=11" charset="utf-8"></script>
+<script src="avatars.js?v=11" charset="utf-8"></script>
+<script src="data_mcq.js?v=11" charset="utf-8"></script>
+<script src="data_content.js?v=11" charset="utf-8"></script>
+<script src="data_teacher.js?v=11" charset="utf-8"></script>
+<script src="data_steps.js?v=11" charset="utf-8"></script>
+<script src="config.js?v=11" charset="utf-8"></script>
+<script src="net.js?v=11" charset="utf-8"></script>
+<script src="figs.js?v=11" charset="utf-8"></script>
+<script src="vendor/katex/katex.min.js?v=11"></script>
+<script src="vendor/katex/auto-render.min.js?v=11"></script>
+<script src="app.js?v=11" charset="utf-8"></script>
+<script src="math.js?v=11" charset="utf-8"></script>
 </body>
 </html>

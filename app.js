@@ -50,7 +50,7 @@
   /* ghi nhận một câu trắc nghiệm; trả về true nếu đây là lần đầu trả lời đúng câu này (chỉ lần đó mới có XP) */
   function rec(q, ok) {
     const id = qid(q);
-    if (!S.seen[id]) { S.seen[id] = 1; S.fa.n++; if (ok) S.fa.ok++; }
+    if (!S.seen[id]) { S.seen[id] = 1; if (!q.t) { S.fa.n++; if (ok) S.fa.ok++; } }
     const first = ok && !(S.got[id] || S.mcq[id] === 1);
     if (ok) S.got[id] = 1;
     S.mcq[id] = ok ? 1 : 0;
@@ -60,7 +60,7 @@
   function liveStreak() { const n = new Date(), y = new Date(); y.setDate(y.getDate() - 1); return (S.last === dayKey(n) || S.last === dayKey(y)) ? (S.streak || 0) : 0; }
   function renderStats() { $('#xp').textContent = S.xp; $('#streak').textContent = liveStreak(); }
 
-  const MC = window.MCQ, CHS = window.CHAPTERS;
+  const MC = window.MCQ, CHS = window.CHAPTERS, TE = window.TEACH || [];
   /* nút tài khoản luôn hiện trên thanh đầu trang */
   function renderAcct() {
     const b = $('#acct'); if (!b) return;
@@ -175,7 +175,7 @@
 
   const chInfo = n => CHS.find(c => c.n === n);
   const byCh = n => MC.filter(q => q.c === n);
-  const qid = q => q.c + '-' + q.n;
+  const qid = q => q.t ? 'T' + q.n : q.c + '-' + q.n;
   const L = 'abcdefgh';
 
   /* ---------- ngôn ngữ trắc nghiệm ---------- */
@@ -214,7 +214,7 @@
     view = v; window.scrollTo(0, 0); render();
     try { history.replaceState(null, '', '#' + (v.name === 'chapter' ? 'chuong-' + v.n : v.name)); } catch (e) {}
   }
-  const TABMAP = { home: 'home', chapter: 'home', lesson: 'home', quiz: 'home', test: 'home', rank: 'rank', reg: 'rank', bank: 'bank', essays: 'essays', essaylist: 'essays', final: 'final' };
+  const TABMAP = { home: 'home', chapter: 'home', lesson: 'home', quiz: 'home', test: 'home', rank: 'rank', reg: 'rank', bank: 'bank', essays: 'essays', essaylist: 'essays', final: 'final', teach: 'teach', teachess: 'teach' };
   function setTab() {
     const t = (view.name === 'quiz' && view.tab) ? view.tab : (view.name === 'test' && view.cfg.kind === 'final') ? 'final' : TABMAP[view.name];
     $$('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.go === t ? 'page' : 'false'));
@@ -229,7 +229,7 @@
     leavers.forEach(f => { try { f(); } catch (e) {} }); leavers = [];
     if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
     clearTimer(); clearTestHandler(); setTab();
-    ({ home: renderHome, chapter: renderChapter, lesson: renderLesson, quiz: renderQuiz, test: renderTest, bank: renderBank, essays: renderEssays, essaylist: renderEssayList, final: renderFinal, rank: renderRank, reg: renderReg }[view.name] || renderHome)();
+    ({ home: renderHome, chapter: renderChapter, lesson: renderLesson, quiz: renderQuiz, test: renderTest, bank: renderBank, essays: renderEssays, essaylist: renderEssayList, teach: renderTeach, teachess: renderTeachEssays, final: renderFinal, rank: renderRank, reg: renderReg }[view.name] || renderHome)();
   }
 
   /* ---------- biểu tượng ---------- */
@@ -554,7 +554,7 @@
           <button class="go" id="cont">${nx ? 'Tiếp tục: Chương ' + nx.c.n : 'Làm đề Final'}</button>
           <button class="ghost" id="toFinal">Đề Final 90 phút</button>
         </div>
-        <p class=.hint">${nx ? esc(nx.node.t === 'learn' ? 'Bài tiếp theo: ' + nx.node.label : nx.node.t === 'check' ? nx.node.label : 'Test cuối Chương ' + nx.c.n) : 'Bạn đã đi hết lộ trình. Làm đề Final để tổng kết.'} · Đã xong ${totalDone}/${totalNodes} bậc, ${lessonsDone}/40 bài giảng</p>
+        <p class="hint">${nx ? esc(nx.node.t === 'learn' ? 'Bài tiếp theo: ' + nx.node.label : nx.node.t === 'check' ? nx.node.label : 'Test cuối Chương ' + nx.c.n) : 'Bạn đã đi hết lộ trình. Làm đề Final để tổng kết.'} · Đã xong ${totalDone}/${totalNodes} bậc, ${lessonsDone}/40 bài giảng</p>
         <p class="syncnote" id="syncnote">${syncNote()}</p>
       </div>
       <div class="hero-a" aria-hidden="true">${window.sunflowerSVG(150)}</div>
@@ -562,7 +562,8 @@
     ${dbh && profLoaded && !joined() && !banned ? `<div class="card regnote"><span><b>Đua học cùng cả lớp.</b> Đăng ký để có tên trên bảng xếp hạng.</span><button class="go" id="regh">Đăng ký</button></div>` : ''}
     <h2 class="sec">Lộ trình 10 chương</h2>
     <div class="grid" id="chs"></div>
-    <div class="card acts final-card"><div><b>Đề Final</b><p class="sub">30 câu trắc nghiệm (5 điểm) và 5 câu tự luận (5 điểm), trộn từ cả 10 chương, 90 phút.${S.finalBest != null ? ' Điểm cao nhất: ' + fmtScore(S.finalBest) + '/10.' : ''}</p></div><button class="go" id="fin2">Vào phòng thi</button></div>`;
+    <div class="card acts final-card"><div><b>Đề Final</b><p class="sub">30 câu trắc nghiệm (5 điểm) và 5 câu tự luận (5 điểm), trộn từ cả 10 chương, 90 phút.${S.finalBest != null ? ' Điểm cao nhất: ' + fmtScore(S.finalBest) + '/10.' : ''}</p></div><button class="go" id="fin2">Vào phòng thi</button></div>
+    <div class="card acts final-card"><div><b>Đề cương của thầy</b><p class="sub">${TE.reduce((s, c) => s + c.mcq.length, 0)} câu trắc nghiệm và ${TE.reduce((s, c) => s + c.essays.length, 0)} bài tự luận ôn tập cuối kỳ, chương 1 đến 7, có đáp án và hướng dẫn giải.</p></div><button class="go" id="tch2">Mở đề cương</button></div>`;
     const box = $('#chs');
     CHS.forEach(c => {
       const p = chProgress(c), b = document.createElement('button');
@@ -575,6 +576,7 @@
     $('#cont').addEventListener('click', goNext);
     $('#toFinal').addEventListener('click', () => go({ name: 'final' }));
     $('#fin2').addEventListener('click', () => go({ name: 'final' }));
+    $('#tch2').addEventListener('click', () => go({ name: 'teach' }));
     const rh = $('#regh'); if (rh) rh.addEventListener('click', () => go({ name: 'reg' }));
   }
 
@@ -641,7 +643,7 @@
         <div class="row"><button class="ghost small" id="step">Xem bước giải đầu tiên</button><button class="ghost small" id="all">Hiện hết lời giải</button></div>
         <p class="ans" id="exans" hidden><b>Đáp số:</b> ${esc(l.ex.ans)}</p>
       </div>
-      <p class=.hint">Chưa hiểu chỗ nào? Cứ ghi lại rồi hỏi mình trong cuộc trò chuyện, mình sẽ giảng lại bằng ví dụ khác.</p>
+      <p class="hint">Chưa hiểu chỗ nào? Cứ ghi lại rồi hỏi mình trong cuộc trò chuyện, mình sẽ giảng lại bằng ví dụ khác.</p>
     </article>
     <div class="foot lessonfoot"><div class="msg">${done ? 'Bạn đã học bài này.' : 'Đọc xong thì sang phần luyện nhé.'}</div><button class="go" id="next">${done ? 'Làm phần luyện' : 'Đã hiểu, sang phần luyện'}</button></div>`;
     $('#back').addEventListener('click', () => go({ name: 'chapter', n: c.n }));
@@ -669,8 +671,9 @@
       if (i >= set.length) return finish();
       const q = set[i]; picked = null;
       app.innerHTML = `<div class="qbar"><button class="x" id="x" aria-label="Thoát">×</button><div class="prog"><i style="width:${(i / set.length) * 100}%"></i></div><span>${i + 1}/${set.length}</span></div>
-      <article class="card qcard"><p class="kick">Chương ${q.c}${view.title ? ' · ' + esc(view.title) : ''}</p><p class="qt">${qHTML(q)}</p>
-      <div class="choices">${q.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="k">${L[k]}</span><span>${oHTML(q, k)}</span></button>`).join('')}</div></article>
+      <article class="card qcard"><p class="kick">${q.t ? 'Đề cương thầy · Chương ' + q.c : 'Chương ' + q.c + (view.title ? ' · ' + esc(view.title) : '')}</p><p class="qt">${qHTML(q)}</p>
+      <div class="choices">${q.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="k">${L[k]}</span><span>${oHTML(q, k)}</span></button>`).join('')}</div>
+      ${q.t && q.e ? `<div class="why" id="why" hidden><b>Hướng dẫn giải của thầy</b><p>${esc(q.e)}</p></div>` : ''}</article>
       <div class="foot" id="foot"><div class="msg" id="msg"></div><button class="go" id="next" disabled>Kiểm tra</button></div>`;
       $('#x').addEventListener('click', () => go(back));
       const opts = $$('.opt');
@@ -681,6 +684,7 @@
           checked = true; const ok = picked === q.a;
           opts.forEach((o, k) => { o.disabled = true; if (k === q.a) o.classList.add('right'); else if (k === picked) o.classList.add('wrong'); });
           if (ok) right++;
+          const wy = $('#why'); if (wy) wy.hidden = false;
           if (rec(q, ok)) gain(view.xp || 3); else save();
           $('#foot').className = 'foot ' + (ok ? 'ok' : 'bad');
           $('#msg').innerHTML = ok ? '<b>Chính xác</b>' : `<b>Chưa đúng</b><div>Đáp án đúng: ${L[q.a]}. ${oHTML(q, q.a)}</div>`;
@@ -778,6 +782,65 @@
     app.innerHTML = `<button class="back" id="back">${view.from === 'essays' || !view.ch ? '← Tất cả tự luận' : '← Lộ trình Chương ' + view.ch}</button><h1 class="pt" style="margin-top:14px">${esc(title)}</h1><p class="sub">Điền đáp số rồi bấm Kiểm tra. Bài sai vẫn được xem lời giải để học cách làm.</p><div class="stack" id="el"></div>`;
     $('#back').addEventListener('click', () => go(view.from === 'essays' || !view.ch ? { name: 'essays' } : { name: 'chapter', n: view.ch }));
     items.forEach((x, n) => $('#el').appendChild(essayCard(x.c, x.i, 'Bài ' + (view.set ? n + 1 : x.i + 1))));
+  }
+
+  /* ---------- Đề cương của thầy ---------- */
+  const tq = (c, q) => ({ t: 1, new: true, c: c.n, n: q.n, q: q.q, vq: q.q, o: q.o, a: q.a, e: q.e });
+  const teachQs = c => c.mcq.map(q => tq(c, q));
+  const teachAll = () => TE.reduce((a, c) => a.concat(teachQs(c)), []);
+  function teachProg(c) {
+    return { dq: c.mcq.filter(q => S.mcq['T' + q.n] === 1).length, tq: c.mcq.length, de: c.essays.filter(e => S.essay['T' + e.n] === 1).length, te: c.essays.length };
+  }
+  function renderTeach() {
+    const nq = TE.reduce((s, c) => s + c.mcq.length, 0), ne = TE.reduce((s, c) => s + c.essays.length, 0);
+    app.innerHTML = `<h1 class="pt">Đề cương của thầy</h1><p class="sub">Tài liệu ôn tập cuối kỳ gồm ${nq} câu trắc nghiệm và ${ne} bài tự luận, chương 1 đến 7. Mỗi câu có đáp án và hướng dẫn giải; mỗi bài tự luận có lời giải từng ý. Công thức được viết lại bằng ký hiệu toán học.</p>
+    <div class="row wrap"><button class="go" id="tall">Trộn cả ${nq} câu trắc nghiệm</button><button class="ghost" id="twr">Chỉ các câu chưa đúng</button></div>
+    <div class="grid" id="tb"></div>`;
+    const box = $('#tb');
+    TE.forEach(c => {
+      const p = teachProg(c), d = document.createElement('div'); d.className = 'chcard';
+      d.innerHTML = `<span class="num">${c.n}</span><span class="ct"><b>Chương ${c.n}</b><span>${esc(c.title)}</span><span class="bars"><i style="width:${Math.round(p.dq / p.tq * 100)}%"></i></span><small>${p.dq}/${p.tq} câu đúng · ${p.de}/${p.te} bài tự luận đã làm</small>
+        <span class="mini"><button class="chip" data-m="mcq">${p.tq} trắc nghiệm</button><button class="chip" data-m="ess">${p.te} tự luận</button></span></span>`;
+      $$('[data-m]', d).forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.m === 'mcq') go({ name: 'quiz', set: teachQs(c), title: 'Chương ' + c.n, tab: 'teach', back: { name: 'teach' }, xp: 3 });
+        else go({ name: 'teachess', ch: c.n });
+      }));
+      box.appendChild(d);
+    });
+    $('#tall').addEventListener('click', () => go({ name: 'quiz', set: shuffle(teachAll()), title: 'Toàn bộ đề cương', tab: 'teach', back: { name: 'teach' }, xp: 3 }));
+    $('#twr').addEventListener('click', () => {
+      const all = teachAll(), w = all.filter(q => S.mcq[qid(q)] !== 1);
+      go({ name: 'quiz', set: shuffle(w.length ? w : all), title: 'Câu chưa đúng', tab: 'teach', back: { name: 'teach' }, xp: 3 });
+    });
+  }
+  const lab = t => t.replace(/^(Hướng làm|Kết luận|Lưu ý|Giải thích|Ý nghĩa|Diễn giải|Nhận xét|Cách vẽ|Giới hạn|Lý do ghép cặp|Gọi)(:)/, '<b>$1:</b>');
+  function stuHTML(e) {
+    const st = (window.TSTEPS || {})[e.n];
+    if (!st) return e.sol.map(p => `<p class="part">${esc(p)}</p>`).join('');
+    return st.map(p => `<div class="spart"><h4>${esc(p[0])}</h4><ul>${p[1].map(b => `<li>${lab(esc(b))}</li>`).join('')}</ul></div>`).join('');
+  }
+  function teachEssayCard(c, e) {
+    const k = 'T' + e.n, d = document.createElement('article'); d.className = 'card essay tess';
+    d.innerHTML = `<div class="eh"><span class="pill lv-2">Tự luận</span><b>Bài ${e.n}. ${esc(e.title)}</b><small>Chương ${c.n}</small>${S.essay[k] === 1 ? '<em class="done">Đã làm được</em>' : ''}</div>
+      <p class="q">${esc(e.q)}</p>${e.parts.map(p => `<p class="part">${esc(p)}</p>`).join('')}
+      <div class="row ansrow"><button class="go small" data-sol>Xem lời giải</button></div>
+      <div class="sol" hidden><b>Lời giải</b>${stuHTML(e)}
+        <details class="tsol"><summary>Đáp án gọn của thầy</summary>${e.sol.map(p => `<p class="part">${esc(p)}</p>`).join('')}</details>
+        <div class="row" style="margin-top:12px"><button class="go small" data-ok>${S.essay[k] === 1 ? 'Đã đánh dấu làm được' : 'Mình đã làm được bài này'}</button></div></div>`;
+    const sol = $('.sol', d);
+    $('[data-sol]', d).addEventListener('click', ev => { sol.hidden = false; ev.currentTarget.hidden = true; });
+    $('[data-ok]', d).addEventListener('click', ev => {
+      if (S.essay[k] !== 1) { S.essay[k] = 1; gain(10); }
+      ev.currentTarget.textContent = 'Đã đánh dấu làm được'; ev.currentTarget.disabled = true;
+      const eh = $('.eh', d); if (!$('.done', eh)) eh.insertAdjacentHTML('beforeend', '<em class="done">Đã làm được</em>');
+    });
+    return d;
+  }
+  function renderTeachEssays() {
+    const c = TE.find(x => x.n === view.ch);
+    app.innerHTML = `<button class="back" id="back">← Đề cương của thầy</button><h1 class="pt" style="margin-top:14px">Tự luận · Chương ${c.n}</h1><p class="sub">${esc(c.title)}. Tự làm ra giấy trước, rồi bấm Xem lời giải để đối chiếu từng ý.</p><div id="tl"></div>`;
+    $('#back').addEventListener('click', () => go({ name: 'teach' }));
+    c.essays.forEach(e => $('#tl').appendChild(teachEssayCard(c, e)));
   }
 
   /* ---------- Final ---------- */
