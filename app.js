@@ -479,11 +479,12 @@
       <path d="M6 28 L4 12 L15 20 L24 8 L33 20 L44 12 L42 28Z" fill="url(#bg2)" stroke="#b86e3e" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="25" width="36" height="6" rx="2.5" fill="#e6a173" stroke="#b86e3e" stroke-width="2"/>
       <circle cx="24" cy="28" r="1.8" fill="#fff"/></svg>`;
   }
+  const NODES_ALL = CHS.reduce((n, c) => n + nodesOf(c).length, 0);
   const doneOf = r => (r.ch || []).reduce((s, x) => s + (x[0] || 0), 0);
   const mmss = s => s == null ? '' : Math.floor(s / 60) + ' phút ' + String(s % 60).padStart(2, '0') + ' giây';
   const BOARDS = {
-    prog: { t: 'Tiến độ', max: 90, v: doneOf, f: r => doneOf(r) + '/90 bậc', tie: r => rbSum(r), all: true },
-    test: { t: 'Điểm test', max: 100, v: rbSum, f: r => fmtScore(rbSum(r)) + '/100 điểm', min: 0.01 },
+    prog: { t: 'Tiến độ', max: NODES_ALL, v: doneOf, f: r => doneOf(r) + '/' + NODES_ALL + ' bậc', tie: r => rbSum(r), all: true },
+    test: { t: 'Điểm test', max: CHS.length * 10, v: rbSum, f: r => fmtScore(rbSum(r)) + '/' + CHS.length * 10 + ' điểm', min: 0.01 },
     week: { t: 'Đua tuần', v: r => r.wk === weekKey(new Date()) ? (r.wxp || 0) : 0, f: r => (r.wk === weekKey(new Date()) ? (r.wxp || 0) : 0) + ' XP', min: 1 },
     streak: { t: 'Chuỗi ngày', v: r => r.bs || 0, f: r => (r.bs || 0) + ' ngày liên tiếp · học ' + (r.days || 0) + ' ngày', min: 1 },
     final: { t: 'Final', max: 10, v: r => r.rf == null ? 0 : r.rf, f: r => fmtScore(r.rf) + '/10 · ' + mmss(r.rfd), tie: r => -(r.rfd || 1e9), min: 0.01 },
