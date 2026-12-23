@@ -6,6 +6,13 @@
   const KEY = 'xstk-on-tap-v2';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  /* trộn thứ tự đáp án A-D; đáp án đúng đi theo vị trí mới */
+  const shufOpts = q => {
+    const perm = shuffle(q.o.map((_, k) => k)), r = Object.assign({}, q);
+    r.o = perm.map(k => q.o[k]); r.a = perm.indexOf(q.a);
+    if (q.vo) r.vo = perm.map(k => q.vo[k]);
+    return r;
+  };
   const pick = (a, n) => shuffle(a).slice(0, n);
   const fmtNum = x => Number.isInteger(x) ? String(x) : x.toFixed(3).replace('.', ',');
   const fmtScore = x => String(Math.round(x * 100) / 100).replace('.', ',');
@@ -198,7 +205,7 @@
   function chProgress(c) {
     const ns = nodesOf(c), done = ns.filter((_, i) => nodeDone(c.n, i)).length;
     const qs = byCh(c.n), dq = qs.filter(q => S.mcq[qid(q)] === 1).length;
-    const de = c.essays.filter((_, i) => S.essay[c.n + '-' + i] === 1).length;
+    const de = c.essays.filter((_, i) => S.essay[c.n + 'e' + i] === 1).length;
     return { done, total: ns.length, pct: done / ns.length, dq, tq: qs.length, de, te: c.essays.length, best: S.best[c.n] };
   }
   function nextNode() {
@@ -477,7 +484,7 @@
     final: { t: 'Final', max: 10, v: r => r.rf == null ? 0 : r.rf, f: r => fmtScore(r.rf) + '/10 · ' + mmss(r.rfd), tie: r => -(r.rfd || 1e9), min: 0.01 },
     acc: { t: 'Chính xác', max: 1, v: r => r.fa && r.fa[0] >= 50 ? r.fa[1] / r.fa[0] : 0, f: r => Math.round(100 * r.fa[1] / r.fa[0]) + '% (' + r.fa[1] + '/' + r.fa[0] + ' câu lần đầu)', min: 0.0001 }
   };
-  const BDESC = { prog: 'Số bậc đã hoàn thành trên lộ trình.', test: 'Tổng điểm test tốt nhất của 10 chương, chỉ tính bài làm hợp lệ.', week: 'XP kiếm được trong tuần này, reset mỗi thứ Hai.', streak: 'Chuỗi ngày học liên tiếp dài nhất.', final: 'Điểm Final cao nhất, bằng điểm thì ai nhanh hơn xếp trước.', acc: 'Tỉ lệ đúng ở lần làm đầu tiên của mỗi câu, cần ít nhất 50 câu.' };
+  const BDESC = { prog: 'Số bậc đã hoàn thành trên lộ trình.', test: 'Tổng điểm test tốt nhất của 7 chương, chỉ tính bài làm hợp lệ.', week: 'XP kiếm được trong tuần này, reset mỗi thứ Hai.', streak: 'Chuỗi ngày học liên tiếp dài nhất.', final: 'Điểm Final cao nhất, bằng điểm thì ai nhanh hơn xếp trước.', acc: 'Tỉ lệ đúng ở lần làm đầu tiên của mỗi câu, cần ít nhất 50 câu.' };
   let boardRows = [], privRows = {}, banRows = [], delArm = null;
   function renderRank() {
     const bk = view.b || 'prog';
@@ -560,9 +567,9 @@
       <div class="hero-a" aria-hidden="true">${window.sunflowerSVG(150)}</div>
     </section>
     ${dbh && profLoaded && !joined() && !banned ? `<div class="card regnote"><span><b>Đua học cùng cả lớp.</b> Đăng ký để có tên trên bảng xếp hạng.</span><button class="go" id="regh">Đăng ký</button></div>` : ''}
-    <h2 class="sec">Lộ trình 10 chương</h2>
+    <h2 class="sec">Lộ trình 7 chương</h2>
     <div class="grid" id="chs"></div>
-    <div class="card acts final-card"><div><b>Đề Final</b><p class="sub">30 câu trắc nghiệm (5 điểm) và 5 câu tự luận (5 điểm), trộn từ cả 10 chương, 90 phút.${S.finalBest != null ? ' Điểm cao nhất: ' + fmtScore(S.finalBest) + '/10.' : ''}</p></div><button class="go" id="fin2">Vào phòng thi</button></div>
+    <div class="card acts final-card"><div><b>Đề Final</b><p class="sub">30 câu trắc nghiệm (5 điểm) và 5 câu tự luận (5 điểm), trộn từ cả 7 chương, 90 phút.${S.finalBest != null ? ' Điểm cao nhất: ' + fmtScore(S.finalBest) + '/10.' : ''}</p></div><button class="go" id="fin2">Vào phòng thi</button></div>
     <div class="card acts final-card"><div><b>Đề cương của thầy</b><p class="sub">${TE.reduce((s, c) => s + c.mcq.length, 0)} câu trắc nghiệm và ${TE.reduce((s, c) => s + c.essays.length, 0)} bài tự luận ôn tập cuối kỳ, chương 1 đến 7, có đáp án và hướng dẫn giải.</p></div><button class="go" id="tch2">Mở đề cương</button></div>`;
     const box = $('#chs');
     CHS.forEach(c => {
@@ -669,11 +676,11 @@
     const back = view.back || { name: 'home' };
     function draw() {
       if (i >= set.length) return finish();
-      const q = set[i]; picked = null;
+      const q = shufOpts(set[i]); picked = null;
       app.innerHTML = `<div class="qbar"><button class="x" id="x" aria-label="Thoát">×</button><div class="prog"><i style="width:${(i / set.length) * 100}%"></i></div><span>${i + 1}/${set.length}</span></div>
       <article class="card qcard"><p class="kick">${q.t ? 'Đề cương thầy · Chương ' + q.c : 'Chương ' + q.c + (view.title ? ' · ' + esc(view.title) : '')}</p><p class="qt">${qHTML(q)}</p>
       <div class="choices">${q.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="k">${L[k]}</span><span>${oHTML(q, k)}</span></button>`).join('')}</div>
-      ${q.t && q.e ? `<div class="why" id="why" hidden><b>Hướng dẫn giải của thầy</b><p>${esc(q.e)}</p></div>` : ''}</article>
+      ${q.e ? `<div class="why" id="why" hidden><b>${q.t ? 'Hướng dẫn giải của thầy' : 'Giải thích'}</b><p>${esc(q.e)}</p></div>` : ''}</article>
       <div class="foot" id="foot"><div class="msg" id="msg"></div><button class="go" id="next" disabled>Kiểm tra</button></div>`;
       $('#x').addEventListener('click', () => go(back));
       const opts = $$('.opt');
@@ -740,14 +747,16 @@
     return 'wrong';
   }
   const JMSG = { exact: ['ok-t', 'Chính xác'], close: ['ok-t', 'Gần đúng, được chấp nhận (sai lệch nhỏ do làm tròn hoặc tra bảng)'], wrong: ['bad-t', 'Chưa đúng'], none: ['bad-t', 'Chưa nhập đáp số'] };
-  const solHTML = e => `<ol>${e.sol.map(s => `<li>${esc(s)}</li>`).join('')}</ol><p class="ans"><b>Đáp số:</b> ${fmtNum(e.ans)}${e.unit ? ' ' + esc(e.unit) : ''}</p>`;
+  const essBody = e => `${e.title ? '<p class="et">' + esc(e.title) + '</p>' : ''}<p class="q">${esc(e.q)}</p>${(e.parts || []).map(p => `<p class="part">${esc(p)}</p>`).join('')}`;
+  function stepsHTML(st) { return st.map(p => `<div class="spart"><h4>${esc(p[0])}</h4><ul>${p[1].map(b => `<li>${lab(esc(b))}</li>`).join('')}</ul></div>`).join(''); }
+  const solHTML = e => `${e.st ? stepsHTML(e.st) : `<ol>${e.sol.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`}<p class="ans"><b>Đáp số${e.ask ? ' (' + esc(e.ask) + ')' : ''}:</b> ${fmtNum(e.ans)}${e.unit ? ' ' + esc(e.unit) : ''}</p>`;
   const lvN = lv => lv === 'dễ' ? 1 : lv === 'vừa' ? 2 : 3;
 
   function essayCard(c, i, label) {
-    const e = c.essays[i], k = c.n + '-' + i, d = document.createElement('article'); d.className = 'card essay';
+    const e = c.essays[i], k = c.n + 'e' + i, d = document.createElement('article'); d.className = 'card essay';
     d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(e.lv)}">${esc(e.lv)}</span><b>${esc(label)}</b><small>Chương ${c.n}</small>${S.essay[k] === 1 ? '<em class="done">Đã đúng</em>' : ''}</div>
-      <p class="q">${esc(e.q)}</p>${window.figHTML ? figHTML(e.fig) : ''}
-      <label class="lbl" for="in-${k}">Đáp số (làm tròn 3 chữ số thập phân)${e.unit ? ', đơn vị: ' + esc(e.unit) : ''}</label>
+      ${essBody(e)}${window.figHTML ? figHTML(e.fig) : ''}
+      <label class="lbl" for="in-${k}">Nhập ${e.ask ? esc(e.ask) : 'đáp số'} (làm tròn 3 chữ số thập phân)${e.unit ? ', đơn vị: ' + esc(e.unit) : ''}</label>
       <div class="row ansrow"><input id="in-${k}" class="num-in" inputmode="decimal" autocomplete="off" placeholder="Ví dụ: 0,123"><button class="go small" data-chk>Kiểm tra</button><button class="ghost small" data-sol>Xem lời giải</button></div>
       <div class="fbk" hidden></div><div class="sol" hidden></div>`;
     const inp = $('input', d), fb = $('.fbk', d), sol = $('.sol', d);
@@ -762,7 +771,7 @@
     return d;
   }
   function renderEssays() {
-    app.innerHTML = `<h1 class="pt">Tự luận kỹ thuật</h1><p class="sub">100 bài, mỗi chương 10 bài với ngữ cảnh kỹ thuật (độ tin cậy, kiểm soát chất lượng, đo lường...). Điền đáp số làm tròn đến 3 chữ số thập phân, sau đó xem lời giải chi tiết từng bước. Dấu phẩy hay dấu chấm đều được.</p>
+    app.innerHTML = `<h1 class="pt">Tự luận kỹ thuật</h1><p class="sub">${CHS.reduce((n, c) => n + c.essays.length, 0)} bài nhiều ý theo kiểu đề cương: mỗi bài là một tình huống kỹ thuật (độ tin cậy, kiểm soát chất lượng, đo lường...) có các ý a, b, c. Điền đáp số làm tròn đến 3 chữ số thập phân, sau đó xem lời giải chi tiết từng bước. Dấu phẩy hay dấu chấm đều được.</p>
     <div class="row wrap"><button class="go" id="rnd">Ngẫu nhiên 5 bài mọi chương</button></div><div class="grid" id="eb"></div>`;
     const box = $('#eb');
     CHS.forEach(c => {
@@ -802,7 +811,7 @@
       d.innerHTML = `<span class="num">${c.n}</span><span class="ct"><b>Chương ${c.n}</b><span>${esc(c.title)}</span><span class="bars"><i style="width:${Math.round(p.dq / p.tq * 100)}%"></i></span><small>${p.dq}/${p.tq} câu đúng · ${p.de}/${p.te} bài tự luận đã làm</small>
         <span class="mini"><button class="chip" data-m="mcq">${p.tq} trắc nghiệm</button><button class="chip" data-m="ess">${p.te} tự luận</button></span></span>`;
       $$('[data-m]', d).forEach(b => b.addEventListener('click', () => {
-        if (b.dataset.m === 'mcq') go({ name: 'quiz', set: teachQs(c), title: 'Chương ' + c.n, tab: 'teach', back: { name: 'teach' }, xp: 3 });
+        if (b.dataset.m === 'mcq') go({ name: 'quiz', set: shuffle(teachQs(c)), title: 'Chương ' + c.n, tab: 'teach', back: { name: 'teach' }, xp: 3 });
         else go({ name: 'teachess', ch: c.n });
       }));
       box.appendChild(d);
@@ -817,7 +826,7 @@
   function stuHTML(e) {
     const st = (window.TSTEPS || {})[e.n];
     if (!st) return e.sol.map(p => `<p class="part">${esc(p)}</p>`).join('');
-    return st.map(p => `<div class="spart"><h4>${esc(p[0])}</h4><ul>${p[1].map(b => `<li>${lab(esc(b))}</li>`).join('')}</ul></div>`).join('');
+    return stepsHTML(st);
   }
   function teachEssayCard(c, e) {
     const k = 'T' + e.n, d = document.createElement('article'); d.className = 'card essay tess';
@@ -846,7 +855,7 @@
   /* ---------- Final ---------- */
   function renderFinal() {
     const hist = S.exams.filter(x => x.kind === 'final').slice(-5).reverse();
-    app.innerHTML = `<h1 class="pt">Đề Final</h1><p class="sub">Trộn toàn bộ ${MC.length} câu trắc nghiệm và 100 bài tự luận của 10 chương.</p>
+    app.innerHTML = `<h1 class="pt">Đề Final</h1><p class="sub">Trộn toàn bộ ${MC.length} câu trắc nghiệm và ${CHS.reduce((n, c) => n + c.essays.length, 0)} bài tự luận của 7 chương.</p>
     <div class="card"><div class="rules">
       <div><b>30</b><span>câu trắc nghiệm<br>5 điểm</span></div><div><b>5</b><span>câu tự luận điền số<br>5 điểm</span></div><div><b>90</b><span>phút làm bài<br>tự nộp khi hết giờ</span></div></div>
       <p class="sub">Tự luận lấy từ các chương khác nhau. Đáp số làm tròn đến 3 chữ số thập phân; bài nộp xong sẽ có lời giải chi tiết cho từng câu.${S.finalBest != null ? ' Điểm cao nhất của bạn: <b>' + fmtScore(S.finalBest) + '/10</b>.' : ''}</p>
@@ -858,7 +867,7 @@
   /* ---------- đề kiểm tra (test chương và Final) ---------- */
   function renderTest() {
     const cfg = view.cfg;
-    const mq = pick(cfg.kind === 'final' ? MC : byCh(cfg.ch), cfg.nM);
+    const mq = pick(cfg.kind === 'final' ? MC : byCh(cfg.ch), cfg.nM).map(shufOpts);
     const pool = []; CHS.forEach(c => { if (cfg.kind === 'final' || c.n === cfg.ch) c.essays.forEach((e, i) => pool.push({ c, i, e })); });
     let eq;
     if (cfg.kind === 'final') { const seen = new Set(); eq = []; shuffle(pool).forEach(x => { if (eq.length < cfg.nE && !seen.has(x.c.n)) { seen.add(x.c.n); eq.push(x); } }); }
@@ -881,8 +890,8 @@
     });
     eq.forEach((x, ei) => {
       const d = document.createElement('article'); d.className = 'card essay';
-      d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(x.e.lv)}">${esc(x.e.lv)}</span><b>Câu ${cfg.nM + ei + 1}</b><small>Chương ${x.c.n}</small></div><p class="q">${esc(x.e.q)}</p>${window.figHTML ? figHTML(x.e.fig) : ''}
-        <label class="lbl" for="e${ei}">Đáp số${x.e.unit ? ' (' + esc(x.e.unit) + ')' : ''}</label><input id="e${ei}" class="num-in" inputmode="decimal" autocomplete="off" placeholder="Ví dụ: 0,123"><div class="fbk" hidden></div><div class="sol" hidden></div>`;
+      d.innerHTML = `<div class="eh"><span class="pill lv-${lvN(x.e.lv)}">${esc(x.e.lv)}</span><b>Câu ${cfg.nM + ei + 1}</b><small>Chương ${x.c.n}</small></div>${essBody(x.e)}${window.figHTML ? figHTML(x.e.fig) : ''}
+        <label class="lbl" for="e${ei}">Nhập ${x.e.ask ? esc(x.e.ask) : 'đáp số'}${x.e.unit ? ' (' + esc(x.e.unit) + ')' : ''}</label><input id="e${ei}" class="num-in" inputmode="decimal" autocomplete="off" placeholder="Ví dụ: 0,123"><div class="fbk" hidden></div><div class="sol" hidden></div>`;
       pb.appendChild(d);
     });
     function fmt(s) { const m = Math.floor(s / 60), r = s % 60; return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0'); }
@@ -909,7 +918,7 @@
         const fb = $('.fb', card); fb.hidden = false; fb.innerHTML = ok ? '<b class="ok-t">Đúng</b>' : `<b class="bad-t">${k < 0 ? 'Chưa trả lời' : 'Sai'}</b> · Đáp án đúng: ${L[q.a]}. ${oHTML(q, q.a)}`;
       });
       eq.forEach((x, ei) => {
-        const v = parseNum($('#e' + ei).value), r = judge(x.e, v), ok = r === 'exact' || r === 'close'; if (ok) { eOk++; S.essay[x.c.n + '-' + x.i] = 1; } else if (S.essay[x.c.n + '-' + x.i] == null) S.essay[x.c.n + '-' + x.i] = 0;
+        const v = parseNum($('#e' + ei).value), r = judge(x.e, v), ok = r === 'exact' || r === 'close'; if (ok) { eOk++; S.essay[x.c.n + 'e' + x.i] = 1; } else if (S.essay[x.c.n + 'e' + x.i] == null) S.essay[x.c.n + 'e' + x.i] = 0;
         const card = pb.children[ei]; $('#e' + ei).disabled = true;
         const fb = $('.fbk', card); fb.hidden = false; fb.innerHTML = `<b class="${JMSG[r][0]}">${JMSG[r][1]}</b>`;
         const sol = $('.sol', card); sol.innerHTML = solHTML(x.e); sol.hidden = false;
