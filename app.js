@@ -231,7 +231,12 @@
 
   let unsub = null, leavers = [];
   const leave = f => leavers.push(f);
+  /* bản web có máy chủ lớp: phải đăng nhập (hoặc đăng ký) mới vào học */
+  let gateInit = false;
+  const gated = () => !!window.XSTK_NET && !window.XSTK_NET.session();
   function render() {
+    const g = gated(); document.body.classList.toggle('gate', g);
+    if (g) { if (!gateInit) { gateInit = true; regMode = 'login'; } view = { name: 'reg' }; }
     try { renderAcct(); } catch (e) {}
     leavers.forEach(f => { try { f(); } catch (e) {} }); leavers = [];
     if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
@@ -358,16 +363,16 @@
       ${pwBox('r-pw', 'Mật khẩu mới', 'new-password')}
       <div id="r-code" hidden><label class="lbl" for="r-cd">Mã 6 số đã gửi về email</label><input id="r-cd" class="txt-in" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>`;
     const label = regMode === 'reg' ? 'Gửi mã xác nhận' : regMode === 'login' ? 'Đăng nhập' : 'Gửi mã';
-    app.innerHTML = `<h1 class="pt">${regMode === 'reset' ? 'Đặt lại mật khẩu' : regMode === 'login' ? 'Đăng nhập' : 'Đăng ký vào lớp'}</h1>
+    app.innerHTML = `<h1 class="pt">${regMode === 'reset' ? 'Đặt lại mật khẩu' : regMode === 'login' ? 'Đăng nhập' : 'Đăng ký vào lớp'}</h1>${gated() ? '<p class="sub">Đăng nhập để vào học. Chưa có tài khoản thì chọn thẻ Đăng ký, chỉ mất một phút.</p>' : ''}
     <div class="card regc">${regMode === 'reset' ? '' : tabs}${body}
       <div class="fbk bad-t" id="r-err" hidden></div>
-      <div class="row"><button class="go" id="r-ok">${label}</button><button class="ghost" id="r-back">${regMode === 'reset' ? 'Quay lại đăng nhập' : 'Để sau'}</button></div>
+      <div class="row"><button class="go" id="r-ok">${label}</button>${regMode === 'reset' || !gated() ? `<button class="ghost" id="r-back">${regMode === 'reset' ? 'Quay lại đăng nhập' : 'Để sau'}</button>` : ''}</div>
     </div>`;
     const err = m => { const e = $('#r-err'); e.hidden = !m; e.textContent = m || ''; };
     $$('.chip[data-m]').forEach(b => b.addEventListener('click', () => { regMode = b.dataset.m; regTouched = false; render(); }));
     const fg = $('#r-forgot'); if (fg) fg.addEventListener('click', e => { e.preventDefault(); regMode = 'reset'; regTouched = false; render(); });
     if (regMode === 'reg') bindAvatar(AV); else regTouched = false;
-    $('#r-back').addEventListener('click', () => { if (regMode === 'reset') { regMode = 'login'; render(); } else go({ name: 'home' }); });
+    const rb = $('#r-back'); if (rb) rb.addEventListener('click', () => { if (regMode === 'reset') { regMode = 'login'; render(); } else go({ name: 'home' }); });
     const okBtn = $('#r-ok'); let step = 'send', busy = false, held = null;
     const val = id => (($('#' + id) || {}).value || '');
     function finish(r, extra) {
